@@ -37,6 +37,8 @@ jobs:
         id: diff
         env:
           UPSTREAM: https://raw.githubusercontent.com/microsoft/Agents/main/specs/typespec
+          # Authenticated: a shared runner's address runs out of anonymous API calls, which is a 403.
+          GH_TOKEN: ${{ github.token }}
           LOCAL: teams4j-bot/src/test/resources/spec
         run: |
           set -euo pipefail
@@ -44,15 +46,13 @@ jobs:
           changed=false
           : > spec.diff
           for f in activity.tsp channelapi.tsp tokenservice.tsp; do
-            curl --fail --silent --show-error --location --output "upstream/$f" "$UPSTREAM/$f"
+            curl --fail --silent --show-error --location --retry 3 --output "upstream/$f" "$UPSTREAM/$f"
             if ! diff -u --label "vendored/$f" --label "upstream/$f" "$LOCAL/$f" "upstream/$f" >> spec.diff; then
               changed=true
               echo "$f differs" >> stat.txt
             fi
           done
-          upstream_sha="$(curl --fail --silent --show-error --location \
-            -H 'Accept: application/vnd.github.sha' \
-            https://api.github.com/repos/microsoft/Agents/commits/main)"
+          upstream_sha="$(gh api repos/microsoft/Agents/commits/main --jq .sha)"
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
           if [ "$changed" = false ]; then
             exit 0
