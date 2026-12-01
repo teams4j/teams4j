@@ -7,8 +7,8 @@ Python, not Java. Committed so tests can compare the `Activity` model and the `C
 surface against the spec without touching the network.
 
 - Source: https://github.com/microsoft/Agents `specs/typespec/`
-- Commit: `5d1f7669b3c2acfd2889981043a4a1e1300ccc63`
-- Retrieved: 2026-09-09
+- Commit: `f8960232f901762ae8608d448715454e188d2712`
+- Retrieved: 2026-12-01
 - Licence: MIT (see the upstream repository; each file also carries its licence in the header)
 
 | File | Spec | Version |
