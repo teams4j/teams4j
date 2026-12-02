@@ -130,6 +130,11 @@ public final class ConnectorClient {
         return new Builder(appId, null);
     }
 
+    /** Whether requests carry a token: false only under {@link TokenProvider#none()}. */
+    public boolean sendsToken() {
+        return !anonymous;
+    }
+
     /** The bot's own channel account id, {@code 28:<appId>}: how it appears in {@code recipient} and {@code membersAdded}. */
     public String botId() {
         return botId;

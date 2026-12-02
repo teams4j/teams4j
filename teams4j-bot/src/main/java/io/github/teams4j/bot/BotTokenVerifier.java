@@ -130,6 +130,7 @@ public final class BotTokenVerifier {
     private final Map<String, KeySet> byIssuer;
     private final boolean allowAnonymous;
     private final Set<String> allowedCallers;
+    private final Set<String> channelIssuers;
     private final JsonCodec codec;
     private final Duration clockSkew;
     private final Clock clock;
@@ -149,6 +150,10 @@ public final class BotTokenVerifier {
         callers.add(appId.toLowerCase(Locale.ROOT));
         b.allowedCallers.forEach(c -> callers.add(c.toLowerCase(Locale.ROOT)));
         this.allowedCallers = Set.copyOf(callers);
+        Set<String> channels = new HashSet<>();
+        channels.add(BOT_FRAMEWORK_ISSUER.toLowerCase(Locale.ROOT));
+        b.channelIssuers.forEach(i -> channels.add(i.toLowerCase(Locale.ROOT)));
+        this.channelIssuers = Set.copyOf(channels);
 
         Map<String, URI> issuers = b.issuers != null ? new LinkedHashMap<>(b.issuers) : defaultIssuers(b.tenantId);
         issuers.putAll(b.issuerOverrides);
@@ -209,15 +214,15 @@ public final class BotTokenVerifier {
 
     public CompletableFuture<VerifiedToken> verifyAsync(
             @Nullable String authorizationHeader, @Nullable String serviceUrl) {
+        return authenticateAsync(authorizationHeader).thenApply(token -> bind(token, serviceUrl));
+    }
+
+    /** Every check that needs no activity, so a receiver can refuse a request before parsing its body. */
+    CompletableFuture<VerifiedToken> authenticateAsync(@Nullable String authorizationHeader) {
         if (authorizationHeader == null) {
             // A header that is present but wrong -- blank included -- is never excused; only its absence is.
             if (!allowAnonymous) {
                 return CompletableFuture.failedFuture(new TokenVerificationException("no Authorization header"));
-            }
-            // Replies go to the serviceUrl, perhaps with a real token: without one, only to this machine.
-            if (serviceUrl != null && !isLoopback(serviceUrl)) {
-                return CompletableFuture.failedFuture(new TokenVerificationException(
-                        "a request without a token may only name a loopback serviceUrl"));
             }
             return CompletableFuture.completedFuture(VerifiedToken.anonymous(appId));
         }
@@ -239,10 +244,39 @@ public final class BotTokenVerifier {
         } catch (TokenVerificationException e) {
             return CompletableFuture.failedFuture(e);
         }
-        return keys.keyFor(jwt.kid()).thenApply(key -> check(jwt, key, issuer, serviceUrl));
+        return keys.keyFor(jwt.kid()).thenApply(key -> check(jwt, key, issuer));
     }
 
-    private VerifiedToken check(Jwt jwt, PublicKey key, String issuer, @Nullable String serviceUrl) {
+    /** Holds an authenticated token to the activity's {@code serviceUrl}; null skips the check. */
+    VerifiedToken bind(VerifiedToken token, @Nullable String serviceUrl) {
+        if (serviceUrl == null) {
+            return token;
+        }
+        if (token.isAnonymous()) {
+            // Replies go to the serviceUrl, perhaps with a real token: without one, only to this machine.
+            if (!isLoopback(serviceUrl)) {
+                throw new TokenVerificationException("a request without a token may only name a loopback serviceUrl");
+            }
+            return token;
+        }
+        // The channel binds every token to one Connector. Any other token carries no such claim, so
+        // its activity may only name this machine: a reply carries the bot's Connector token.
+        if (token.serviceUrl() != null || isChannel(token.issuer())) {
+            if (!sameServiceUrl(token.serviceUrl(), serviceUrl)) {
+                throw new TokenVerificationException("token serviceurl does not match the activity");
+            }
+        } else if (!isLoopback(serviceUrl)) {
+            throw new TokenVerificationException(
+                    "a token without a serviceurl claim may only name a loopback serviceUrl");
+        }
+        return token;
+    }
+
+    private boolean isChannel(String issuer) {
+        return channelIssuers.contains(issuer.toLowerCase(Locale.ROOT));
+    }
+
+    private VerifiedToken check(Jwt jwt, PublicKey key, String issuer) {
         if (!jwt.signatureValid(key)) {
             throw new TokenVerificationException("token signature is invalid");
         }
@@ -268,7 +302,8 @@ public final class BotTokenVerifier {
         if (issuerTenant != null && tid != null && !tid.equalsIgnoreCase(issuerTenant)) {
             throw new TokenVerificationException("token tenant does not match its issuer");
         }
-        if (issuerTenant != null) {
+        // Decided by registration, not by the issuer's spelling: an issuer that is not a channel is a caller to vet.
+        if (!isChannel(issuer)) {
             // Entra issues tokens for this audience to any client the tenant allows; only the bot itself
             // (the Emulator, the Playground) or a caller named in allowedCallers may speak for the channel.
             String caller = Json.str(claims, "azp");
@@ -283,20 +318,7 @@ public final class BotTokenVerifier {
                 throw new TokenVerificationException("a delegated (user) token cannot speak for the channel");
             }
         }
-        String claimedServiceUrl = Json.str(claims, "serviceurl");
-        // The Bot Framework binds every token to one Connector. An Entra token carries no such claim, so
-        // its activity may only name this machine: a reply carries the bot's Connector token.
-        if (serviceUrl != null) {
-            if (claimedServiceUrl != null || issuerTenant == null) {
-                if (!sameServiceUrl(claimedServiceUrl, serviceUrl)) {
-                    throw new TokenVerificationException("token serviceurl does not match the activity");
-                }
-            } else if (!isLoopback(serviceUrl)) {
-                throw new TokenVerificationException(
-                        "a token without a serviceurl claim may only name a loopback serviceUrl");
-            }
-        }
-        return new VerifiedToken(appId, claimedServiceUrl, issuer, expiresAt, claims);
+        return new VerifiedToken(appId, Json.str(claims, "serviceurl"), issuer, expiresAt, claims);
     }
 
     /** Unverified token text for a log line: control characters escaped, length capped. */
@@ -617,6 +639,7 @@ public final class BotTokenVerifier {
         private final Map<String, URI> issuerOverrides = new LinkedHashMap<>();
         private boolean allowAnonymous;
         private final Set<String> allowedCallers = new LinkedHashSet<>();
+        private final Set<String> channelIssuers = new LinkedHashSet<>();
         private @Nullable HttpTransport transport;
         private @Nullable JsonCodec codec;
         private Duration clockSkew = Duration.ofMinutes(5);
@@ -643,17 +666,32 @@ public final class BotTokenVerifier {
         /**
          * Replaces the accepted issuers: each {@code iss} value with the OpenID metadata document
          * that names its keys. Default {@link #defaultIssuers} for the tenant. Compared ignoring case.
+         * Each is treated as {@link #issuer} treats one.
          */
         public Builder issuers(Map<String, URI> issuers) {
             this.issuers = new LinkedHashMap<>(Objects.requireNonNull(issuers, "issuers"));
             return this;
         }
 
-        /** Adds one issuer to the accepted set, or moves an accepted one to another metadata document. */
+        /**
+         * Adds one issuer to the accepted set, or moves an accepted one to another metadata document.
+         * Unless it is {@link #BOT_FRAMEWORK_ISSUER}, its tokens are held to the rules for Entra
+         * callers in {@link #allowedCallers}; see {@link #channelIssuer} for another cloud's channel.
+         */
         public Builder issuer(String issuer, URI openIdMetadata) {
             issuerOverrides.put(
                     Objects.requireNonNull(issuer, "issuer"), Objects.requireNonNull(openIdMetadata, "openIdMetadata"));
             return this;
+        }
+
+        /**
+         * As {@link #issuer}, for an issuer that speaks for the channel as {@link #BOT_FRAMEWORK_ISSUER}
+         * does -- another cloud's Bot Framework. Its tokens skip the caller check, and must carry a
+         * {@code serviceurl} claim matching the activity. Never an Entra issuer.
+         */
+        public Builder channelIssuer(String issuer, URI openIdMetadata) {
+            channelIssuers.add(issuer);
+            return issuer(issuer, openIdMetadata);
         }
 
         /**
@@ -674,10 +712,11 @@ public final class BotTokenVerifier {
         /**
          * Other applications whose Entra tokens may call this bot, by app id: another agent, a skill
          * host. The bot's own app id is always allowed, which covers the Emulator and the Playground.
-         * An Entra token whose {@code azp} (v2) or {@code appid} (v1) is neither is refused, since
-         * Entra issues tokens for the bot's audience to any client its tenant lets ask. A delegated
-         * (user) token is refused, and an Entra token without a {@code serviceurl} claim may only name
-         * a loopback {@code serviceUrl}: replies carry the bot's Connector token.
+         * A token from any issuer but a channel's whose {@code azp} (v2) or {@code appid} (v1) is
+         * neither is refused, since Entra issues tokens for the bot's audience to any client its
+         * tenant lets ask. A delegated (user) token is refused, and such a token without a
+         * {@code serviceurl} claim may only name a loopback {@code serviceUrl}: replies carry the
+         * bot's Connector token.
          */
         public Builder allowedCallers(Collection<String> appIds) {
             for (String id : Objects.requireNonNull(appIds, "appIds")) {

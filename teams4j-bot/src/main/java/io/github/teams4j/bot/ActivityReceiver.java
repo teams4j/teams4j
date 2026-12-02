@@ -11,8 +11,8 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.JsonCodec;
 
 /**
- * The inbound half in one call: parse the body, verify the token against it, hand back the
- * activity. Framework-neutral on purpose -- a Spring controller or a Ktor route passes the header
+ * The inbound half in one call: verify the token, parse the body, hold the token to it, hand back
+ * the activity. Framework-neutral on purpose -- a Spring controller or a Ktor route passes the header
  * and the body and answers {@code 200} on success, {@code 401} on {@link TokenVerificationException}.
  *
  * <pre>{@code
@@ -27,8 +27,8 @@ import io.github.teams4j.cards.JsonCodec;
 public final class ActivityReceiver {
 
     /**
-     * The default body limit, in characters: far above any activity Teams sends, far below what the
-     * parse -- which runs before the token is checked, and holds the whole tree -- can afford.
+     * The default body limit, in characters: far above any activity Teams sends. The parse holds the
+     * whole tree, some forty times the body, and runs only once the token is accepted.
      */
     public static final int DEFAULT_MAX_BODY_LENGTH = 1024 * 1024;
 
@@ -58,6 +58,11 @@ public final class ActivityReceiver {
         this.maxBodyLength = maxBodyLength;
     }
 
+    /** Whether a request with no {@code Authorization} header is accepted; see {@link BotTokenVerifier#allowsAnonymous()}. */
+    public boolean allowsAnonymous() {
+        return verifier.allowsAnonymous();
+    }
+
     /** The longest body accepted, in characters. */
     public int maxBodyLength() {
         return maxBodyLength;
@@ -84,7 +89,8 @@ public final class ActivityReceiver {
     }
 
     /**
-     * Parses and verifies one request.
+     * Verifies and parses one request. The token is checked first, so a body that is not JSON under
+     * a bad token is a {@link TokenVerificationException}.
      *
      * @throws TokenVerificationException if the request is not from the Bot Framework
      * @throws BodyTooLargeException if the body is longer than {@link #maxBodyLength()}
@@ -99,12 +105,11 @@ public final class ActivityReceiver {
         if (body.length() > maxBodyLength) {
             return CompletableFuture.failedFuture(new BodyTooLargeException(body.length(), maxBodyLength));
         }
-        Activity activity;
-        try {
-            activity = Activity.parse(codec, body);
-        } catch (IllegalArgumentException e) {
-            return CompletableFuture.failedFuture(e);
-        }
-        return verifier.verifyAsync(authorizationHeader, activity.serviceUrl()).thenApply(token -> activity);
+        // The token first: the parse is the expensive part, and only the serviceUrl check needs it.
+        return verifier.authenticateAsync(authorizationHeader).thenApply(token -> {
+            Activity activity = Activity.parse(codec, body);
+            verifier.bind(token, activity.serviceUrl());
+            return activity;
+        });
     }
 }

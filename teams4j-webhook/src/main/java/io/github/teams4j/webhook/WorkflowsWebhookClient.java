@@ -2,6 +2,7 @@ package io.github.teams4j.webhook;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
@@ -131,7 +132,15 @@ public final class WorkflowsWebhookClient {
 
     /** A client for the given webhook URL, with every default in {@link Builder}. */
     public static WorkflowsWebhookClient create(String url) {
-        return builder(URI.create(Objects.requireNonNull(url, "url"))).build();
+        URI parsed;
+        try {
+            parsed = new URI(Objects.requireNonNull(url, "url").strip());
+        } catch (URISyntaxException e) {
+            // Neither the input nor the JDK message that quotes it: the URL is the credential.
+            throw new IllegalArgumentException(
+                    "the webhook URL is not a valid URI: " + e.getReason() + " at index " + e.getIndex());
+        }
+        return builder(parsed).build();
     }
 
     /** A client for the given webhook URL, with every default in {@link Builder}. */
@@ -745,6 +754,10 @@ public final class WorkflowsWebhookClient {
                                 + " channel. Never do this outside development.",
                         url.getHost(),
                         url.getScheme());
+            }
+            // The JDK client would refuse it at send time, quoting the whole URL.
+            if (url.getHost() == null) {
+                throw new IllegalArgumentException("the webhook URL has no host the HTTP client can use");
             }
             return new WorkflowsWebhookClient(this);
         }

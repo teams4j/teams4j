@@ -419,6 +419,34 @@ class WorkflowsWebhookClientTest {
         }
     }
 
+    /** The URL is the credential: a malformed one must not come back in a message. */
+    @Test
+    void aMalformedUrlIsRefusedWithoutBeingQuoted() {
+        assertThatThrownBy(() -> WorkflowsWebhookClient.create("https://h.example/x?sig=S3CRET bad"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasNoCause()
+                .hasMessageNotContaining("S3CRET");
+        assertThatThrownBy(() -> WorkflowsWebhookClient.create(URI.create("https://a_b/x?sig=S3CRET")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageNotContaining("S3CRET");
+        assertThat(WorkflowsWebhookClient.create("https://h.example/x?sig=S\n"))
+                .as("a stray newline from a secret file")
+                .isNotNull();
+    }
+
+    /** The remote end chooses the body, and a logging backend may keep the exception. */
+    @Test
+    void aLongErrorBodyIsCutAndKeptOnOneLine() {
+        server.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse().withStatus(400).withBody("line\nbreak ".repeat(100_000))));
+
+        WebhookResponseException thrown = catchThrowableOfType(
+                WebhookResponseException.class, () -> stubbed().build().send(card()));
+
+        assertThat(thrown.getMessage()).hasSizeLessThan(1024).doesNotContain("\n");
+        assertThat(thrown.body()).hasSize(4096);
+    }
+
     /**
      * The binding is the consumer's choice, and naming one at the call site has to beat whatever
      * the classpath offers — that is the escape hatch for an application carrying two of them.

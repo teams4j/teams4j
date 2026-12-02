@@ -13,17 +13,32 @@ public final class WebhookResponseException extends WebhookException {
 
     private static final long serialVersionUID = 1L;
 
+    private static final int MAX_BODY_CHARS = 4096;
+    private static final int MAX_EXCERPT_CHARS = 512;
+
     private final int statusCode;
     private final String body;
     private final int attempts;
     private final transient @Nullable Duration retryAfter;
 
     WebhookResponseException(int statusCode, String body, int attempts, @Nullable Duration retryAfter) {
-        super(describe(statusCode, attempts, retryAfter) + (body.isBlank() ? "" : ": " + body));
+        super(describe(statusCode, attempts, retryAfter) + (body.isBlank() ? "" : ": " + excerpt(body)));
         this.statusCode = statusCode;
-        this.body = body;
+        // A prefix: the remote end chooses the length, and a logging backend may keep the exception.
+        this.body = body.length() > MAX_BODY_CHARS ? body.substring(0, MAX_BODY_CHARS) : body;
         this.attempts = attempts;
         this.retryAfter = retryAfter;
+    }
+
+    /** The start of the body on one line: it ends up in logs. */
+    private static String excerpt(String body) {
+        StringBuilder out = new StringBuilder();
+        body.codePoints().limit(MAX_EXCERPT_CHARS).forEach(c -> {
+            boolean unprintable =
+                    Character.isISOControl(c) || Character.getType(c) == Character.FORMAT || c == 0x2028 || c == 0x2029;
+            out.appendCodePoint(unprintable ? ' ' : c);
+        });
+        return out.length() < body.length() ? out + "... (" + body.length() + " chars)" : out.toString();
     }
 
     private static String describe(int statusCode, int attempts, @Nullable Duration retryAfter) {
@@ -39,7 +54,7 @@ public final class WebhookResponseException extends WebhookException {
         return statusCode;
     }
 
-    /** The response body, which a Workflows webhook usually leaves empty -- never null. */
+    /** The response body, which a Workflows webhook usually leaves empty, cut at 4096 characters -- never null. */
     public String body() {
         return body;
     }

@@ -139,18 +139,25 @@ public class TeamsBotAutoConfiguration {
     }
 
     /**
-     * Refuses anonymous inbound next to credentials, whichever beans supply them: a request without a
-     * token would get a reply carrying the bot's real one.
+     * Refuses anonymous inbound next to a client that sends a token, whichever beans supply either: a
+     * request without a token would get a reply carrying the bot's real one.
      */
     @Bean
     static SmartInitializingSingleton teams4jBotAnonymousGuard(
-            ObjectProvider<BotTokenVerifier> verifier, ObjectProvider<BotCredentials> credentials) {
+            ObjectProvider<BotTokenVerifier> verifiers,
+            ObjectProvider<ActivityReceiver> receivers,
+            ObjectProvider<BotCredentials> credentials,
+            ObjectProvider<ConnectorClient> connectors) {
         return () -> {
-            BotTokenVerifier v = verifier.getIfAvailable();
-            if (v != null && v.allowsAnonymous() && credentials.getIfAvailable() != null) {
-                throw new IllegalStateException("teams4j.bot.allow-anonymous (or a BotTokenVerifier that allows"
-                        + " anonymous requests) cannot be combined with credentials (teams4j.bot.app-secret or a"
-                        + " BotCredentials bean): remove the secret for local emulator runs");
+            boolean anonymous = verifiers.stream().anyMatch(BotTokenVerifier::allowsAnonymous)
+                    || receivers.stream().anyMatch(ActivityReceiver::allowsAnonymous);
+            boolean credentialed = credentials.stream().findAny().isPresent()
+                    || connectors.stream().anyMatch(ConnectorClient::sendsToken);
+            if (anonymous && credentialed) {
+                throw new IllegalStateException("teams4j.bot.allow-anonymous (or a BotTokenVerifier or"
+                        + " ActivityReceiver that allows anonymous requests) cannot be combined with credentials"
+                        + " (teams4j.bot.app-secret, a BotCredentials bean, or a ConnectorClient that sends a"
+                        + " token): remove the secret for local emulator runs");
             }
         };
     }

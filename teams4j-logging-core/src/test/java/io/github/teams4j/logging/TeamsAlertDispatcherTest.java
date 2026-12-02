@@ -63,6 +63,18 @@ class TeamsAlertDispatcherTest {
                 Map.of());
     }
 
+    /** The suppression key outlives the event, so it holds a prefix and a hash, not the message. */
+    @Test
+    void longMessagesAreStillToldApartAndSuppressed() {
+        TeamsAlertDispatcher dispatcher = stubbed().build();
+        String big = "x".repeat(64 * 1024);
+
+        assertThat(dispatcher.offer(alert("com.acme.A", "boom", big + "1"))).isTrue();
+        assertThat(dispatcher.offer(alert("com.acme.A", "boom", big + "1"))).isFalse();
+        assertThat(dispatcher.offer(alert("com.acme.A", "boom", big + "2"))).isTrue();
+        dispatcher.close(DRAIN);
+    }
+
     @Test
     void postsAnEventAsACardWithNoBindingNamed() {
         TeamsAlertDispatcher dispatcher = stubbed().title("orders-api").build();

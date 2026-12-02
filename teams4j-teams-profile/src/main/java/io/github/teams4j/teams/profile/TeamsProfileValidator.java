@@ -58,6 +58,8 @@ public final class TeamsProfileValidator {
     /** The card declares a schema version above what Teams renders. */
     public static final String RULE_SCHEMA_VERSION = "schema-version";
 
+    private static final int MAX_PRINTED = 64;
+
     /** {@code Action.Submit} in a context that cannot receive it. */
     public static final String RULE_WEBHOOK_SUBMIT = "webhook-submit";
 
@@ -147,8 +149,8 @@ public final class TeamsProfileValidator {
             out.add(warn(
                     RULE_SCHEMA_VERSION,
                     join(path, "version"),
-                    "Teams renders up to Adaptive Cards " + TeamsLimits.MAX_SUPPORTED_SCHEMA_VERSION + "; " + version
-                            + " may not render correctly, above all on mobile"));
+                    "Teams renders up to Adaptive Cards " + TeamsLimits.MAX_SUPPORTED_SCHEMA_VERSION + "; "
+                            + printable(version) + " may not render correctly, above all on mobile"));
         }
     }
 
@@ -328,8 +330,8 @@ public final class TeamsProfileValidator {
             out.add(warn(
                     RULE_IMAGE_FORMAT,
                     join(path, "url"),
-                    "Teams renders " + String.join(", ", TeamsLimits.SUPPORTED_IMAGE_FORMATS) + " inline; ." + format
-                            + " does not render"));
+                    "Teams renders " + String.join(", ", TeamsLimits.SUPPORTED_IMAGE_FORMATS) + " inline; ."
+                            + printable(format) + " does not render"));
         }
         checkImagePixels(pixelValue(image.width()), join(path, "width"), out);
         checkImagePixels(pixelValue(image.height()), join(path, "height"), out);
@@ -393,10 +395,23 @@ public final class TeamsProfileValidator {
                         RULE_MEDIA_HOST,
                         join(sourcePath, "url"),
                         "Teams plays media from " + String.join(", ", TeamsLimits.SUPPORTED_MEDIA_HOSTS)
-                                + "; " + host + " renders as \"This content is currently unavailable\""
+                                + "; " + printable(host) + " renders as \"This content is currently unavailable\""
                                 + " with a link to open it in a browser"));
             }
         }
+    }
+
+    /** Card text for a message that callers log: control and format characters escaped, length capped. */
+    private static String printable(String s) {
+        StringBuilder out = new StringBuilder();
+        s.codePoints().limit(MAX_PRINTED).forEach(c -> {
+            if (Character.isISOControl(c) || Character.getType(c) == Character.FORMAT || c == 0x2028 || c == 0x2029) {
+                out.append(String.format(Locale.ROOT, "\\u%04x", c));
+            } else {
+                out.appendCodePoint(c);
+            }
+        });
+        return s.codePointCount(0, s.length()) > MAX_PRINTED ? out.append("...").toString() : out.toString();
     }
 
     private static boolean isSupportedMediaHost(String host) {

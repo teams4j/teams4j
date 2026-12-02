@@ -182,6 +182,33 @@ class ActivityTest {
         assertThat(a.textWithoutMentions()).isEqualTo("status");
     }
 
+    /** The sender chooses the mention texts: a search per text over the whole text took a minute here. */
+    @Test
+    void manyLongMentionTextsCostLinearTime() {
+        String text = "a".repeat(500_000);
+        StringBuilder entities = new StringBuilder();
+        for (int i = 0; i < 1_000; i++) {
+            String m = i % 2 == 0 ? "a".repeat(500) + "b" + i : "b" + i + "a".repeat(500);
+            entities.append(i == 0 ? "" : ",")
+                    .append("{\"type\":\"mention\",\"text\":\"")
+                    .append(m)
+                    .append("\"}");
+        }
+        Activity a = Activity.parse(
+                codec, "{\"type\":\"message\",\"text\":\"" + text + "\",\"entities\":[" + entities + "]}");
+
+        long start = System.nanoTime();
+        assertThat(a.textWithoutMentions()).isEqualTo(text);
+        assertThat(System.nanoTime() - start).isLessThan(2_000_000_000L);
+        assertThat(Activity.parse(
+                                codec,
+                                "{\"type\":\"message\",\"text\":\"@Bot (x) hi\",\"entities\":[{\"type\":\"mention\","
+                                        + "\"text\":\"@Bot (x)\"}]}")
+                        .textWithoutMentions())
+                .as("a mention text that is not a tag is still removed, literally")
+                .isEqualTo("hi");
+    }
+
     /** Unclosed tags stay, and cost a scan, not a rescan from each one: a regex took seconds here. */
     @Test
     void unclosedMentionTagsAreLeftInLinearTime() {

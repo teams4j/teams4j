@@ -497,6 +497,34 @@ class BotTokenVerifierTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** An issuer the application adds is a caller to vet, however it is spelled; only a channel's skips that. */
+    @Test
+    void anAddedIssuerIsHeldToTheCallerRulesUnlessItIsAChannel() throws Exception {
+        long nbf = now.get().getEpochSecond();
+        String china = "https://login.partner.microsoftonline.cn/" + TENANT + "/v2.0";
+        String stranger = token(
+                "k1",
+                k1,
+                "{\"iss\":\"" + china + "\",\"aud\":\"" + APP_ID + "\",\"azp\":\"other-app\",\"nbf\":" + nbf
+                        + ",\"exp\":" + (nbf + 3600) + "}");
+        BotTokenVerifier added = builder(BotTokenVerifier.builder(APP_ID))
+                .issuer(china, METADATA)
+                .build();
+        assertThatThrownBy(() -> added.verify(stranger, null))
+                .isInstanceOf(TokenVerificationException.class)
+                .hasMessageContaining("caller is not allowed");
+
+        String gov = "https://api.botframework.us";
+        String fromGov = token("k1", k1, claimsFor(gov, APP_ID, nbf, nbf + 3600, SERVICE_URL));
+        BotTokenVerifier withChannel = builder(BotTokenVerifier.builder(APP_ID))
+                .channelIssuer(gov, METADATA)
+                .build();
+        assertThat(withChannel.verify(fromGov, SERVICE_URL).issuer()).isEqualTo(gov);
+        assertThatThrownBy(() -> added.verify(fromGov, SERVICE_URL))
+                .as("the same token, its issuer not registered")
+                .isInstanceOf(TokenVerificationException.class);
+    }
+
     @Test
     void anEntraTokenForTheBotsTenantVerifiesThroughEntrasKeys() throws Exception {
         BotTokenVerifier verifier = builder(BotTokenVerifier.builder(BotCredentials.singleTenant(APP_ID, "s", TENANT)))

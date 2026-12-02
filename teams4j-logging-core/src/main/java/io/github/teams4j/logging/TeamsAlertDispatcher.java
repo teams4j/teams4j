@@ -35,6 +35,7 @@ public final class TeamsAlertDispatcher implements AutoCloseable {
     private static final System.Logger LOG = System.getLogger(TeamsAlertDispatcher.class.getName());
     private static final String OWN_LOGGERS = "io.github.teams4j.";
     private static final int MAX_TRACKED_KEYS = 512;
+    private static final int MAX_KEY_CHARS = 256;
 
     private final WorkflowsWebhookClient client;
     private final BlockingQueue<Pending> queue;
@@ -90,7 +91,7 @@ public final class TeamsAlertDispatcher implements AutoCloseable {
         int repeats = 0;
         if (suppressNanos > 0) {
             String template = alert.template() != null ? alert.template() : alert.message();
-            String key = alert.level() + '\0' + alert.logger() + '\0' + template;
+            String key = alert.level() + '\0' + alert.logger() + '\0' + bounded(template);
             long now = nanoTime.getAsLong();
             synchronized (seen) {
                 Seen last = seen.get(key);
@@ -107,6 +108,13 @@ public final class TeamsAlertDispatcher implements AutoCloseable {
             return false;
         }
         return true;
+    }
+
+    /** A long text by its start, length and hash: the key outlives the event. */
+    private static String bounded(String s) {
+        return s.length() <= MAX_KEY_CHARS
+                ? s
+                : s.substring(0, MAX_KEY_CHARS) + '\0' + s.length() + '\0' + s.hashCode();
     }
 
     /** Stops accepting events and waits up to five seconds for the queued ones to be sent. */

@@ -39,6 +39,7 @@ import com.palantir.javapoet.TypeSpec;
  */
 final class JavaEmitter {
 
+    private static final java.util.regex.Pattern VERSION = java.util.regex.Pattern.compile("\\d+(\\.\\d+){0,2}");
     private static final String JACKSON_ANN = "com.fasterxml.jackson.annotation";
     private static final ClassName JSON_PROPERTY = ClassName.get(JACKSON_ANN, "JsonProperty");
     private static final ClassName JSON_INCLUDE = ClassName.get(JACKSON_ANN, "JsonInclude");
@@ -602,7 +603,7 @@ final class JavaEmitter {
             doc.add("$L\n", escape(type.description()));
         }
         if (type.since() != null) {
-            doc.add("\n<p>Since Adaptive Cards $L.\n", type.since());
+            doc.add("\n<p>Since Adaptive Cards $L.\n", since(type.since()));
         }
         List<Ir.Prop> documented =
                 type.props().stream().filter(p -> p.description() != null).toList();
@@ -624,17 +625,27 @@ final class JavaEmitter {
             doc.add("\n<p>Schema default: {@code $L}.\n", escape(defaultValue));
         }
         if (since != null) {
-            doc.add("\n<p>Since Adaptive Cards $L.\n", since);
+            doc.add("\n<p>Since Adaptive Cards $L.\n", since(since));
         }
         return doc.build();
     }
 
+    /** A schema version goes into a comment as it is, so it has to be one. */
+    static String since(String version) {
+        if (!VERSION.matcher(version).matches()) {
+            throw new IllegalStateException("schema version is not a version: " + version);
+        }
+        return version;
+    }
+
     /** Schema descriptions contain Markdown and raw URLs that would break javadoc. */
-    private static String escape(String text) {
+    static String escape(String text) {
         return text.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("@", "&#64;")
+                // javac translates unicode escapes before it reads comments, so one can spell the terminator.
+                .replace("\\", "&#92;")
                 // "*/" would end the Javadoc comment early.
                 .replace("*/", "*&#47;")
                 .replace("$", "$$");

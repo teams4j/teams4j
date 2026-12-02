@@ -137,6 +137,27 @@ class TeamsBotAutoConfigurationTest {
                         .hasMessageContaining("cannot be combined with credentials"));
     }
 
+    /** The guard reads the beans that receive and reply, not only what the starter builds them from. */
+    @Test
+    void allowAnonymousWithATokenSendingConnectorOfTheApplicationsOwnFailsAtStartup() {
+        runner.withPropertyValues("teams4j.bot.app-id=app-id", "teams4j.bot.allow-anonymous=true")
+                .withUserConfiguration(OwnInlineConnector.class)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasMessageContaining("cannot be combined with credentials"));
+    }
+
+    @Test
+    void anAnonymousReceiverOfTheApplicationsOwnWithASecretFailsAtStartup() {
+        runner.withPropertyValues(CREDENTIALS)
+                .withUserConfiguration(OwnTransport.class, OwnAnonymousReceiver.class)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasMessageContaining("cannot be combined with credentials"));
+    }
+
     @Test
     void anAnonymousVerifierOfTheApplicationsOwnWithASecretFailsAtStartup() {
         runner.withPropertyValues(CREDENTIALS)
@@ -263,6 +284,24 @@ class TeamsBotAutoConfigurationTest {
         @Bean
         ConnectorClient connectorClient(BotCredentials credentials) {
             return ConnectorClient.builder(credentials).build();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OwnInlineConnector {
+        @Bean
+        ConnectorClient connectorClient() {
+            return ConnectorClient.builder(BotCredentials.of("app-id", "s3cret"))
+                    .build();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OwnAnonymousReceiver {
+        @Bean
+        ActivityReceiver activityReceiver() {
+            return new ActivityReceiver(
+                    BotTokenVerifier.builder("app-id").allowAnonymous().build());
         }
     }
 

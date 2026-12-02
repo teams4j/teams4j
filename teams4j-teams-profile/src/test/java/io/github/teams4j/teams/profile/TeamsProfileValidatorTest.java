@@ -190,6 +190,23 @@ class TeamsProfileValidatorTest {
                     .containsExactly(TeamsProfileValidator.RULE_SCHEMA_VERSION);
         }
 
+        /** Issue messages are logged, and a card may come from someone else. */
+        @Test
+        void cardTextInAMessageCannotBreakALogLine() {
+            AdaptiveCard card = card(Image.builder()
+                            .url("https://example.com/a.sv%0D%0Aforged")
+                            .build())
+                    .version("2.\r\nforged")
+                    .build();
+
+            List<ValidationIssue> issues = WEBHOOK.validate(card);
+
+            assertThat(issues)
+                    .extracting(ValidationIssue::rule)
+                    .contains(TeamsProfileValidator.RULE_SCHEMA_VERSION, TeamsProfileValidator.RULE_IMAGE_FORMAT);
+            assertThat(issues).allSatisfy(issue -> assertThat(issue.message()).doesNotContain("\r", "\n"));
+        }
+
         @Test
         void atOrBelowTheCeilingIsFine() {
             assertThat(WEBHOOK.validate(card().version("1.5").build())).isEmpty();

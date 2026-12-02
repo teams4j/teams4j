@@ -79,7 +79,7 @@ class ActivityEndpointTest {
         assertThat(endpoint.handle(token(), MESSAGE, activity -> null).status()).isEqualTo(503);
     }
 
-    /** The parse runs before the token is checked, so the body is measured first. */
+    /** The body is measured before anything else looks at it. */
     @Test
     void aBodyOverTheLimitIs413AndIsNotParsed() {
         BotTokenVerifier verifier = BotTokenVerifier.builder(APP_ID)
@@ -170,6 +170,9 @@ class ActivityEndpointTest {
     @Test
     void aBodyThatIsNotJsonIs400() {
         assertThat(endpoint().handle(token(), "not json", this::fail).status()).isEqualTo(400);
+        assertThat(endpoint().handle(null, "not json", this::fail).status())
+                .as("the token is checked before the body is parsed")
+                .isEqualTo(401);
     }
 
     @Test

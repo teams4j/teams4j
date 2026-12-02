@@ -27,6 +27,19 @@ jobs:
         with:
           egress-policy: audit
 
+      # The graph was written by the pull request's build, and is submitted as it is: it may only
+      # describe that pull request, never another ref such as main.
+      - name: Check the graph names the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'dependency-graph_*' --dir "$RUNNER_TEMP/graphs"
+          find "$RUNNER_TEMP/graphs" -name '*.json' -exec cat {} + |
+            jq -e -s --arg sha "$HEAD_SHA" \
+              'length > 0 and all(.[]; .sha == $sha and (.ref | test("^refs/pull/[0-9]+/merge$")))'
+
       - name: Download and submit the dependency graph
         uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:

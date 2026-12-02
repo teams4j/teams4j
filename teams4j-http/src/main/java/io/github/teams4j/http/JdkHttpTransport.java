@@ -36,7 +36,15 @@ final class JdkHttpTransport implements HttpTransport {
     @SuppressWarnings("FutureReturnValueIgnored")
     @Override
     public CompletableFuture<HttpExchange.Response> send(HttpExchange.Request request) {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(request.uri()).timeout(request.timeout());
+        HttpRequest.Builder builder;
+        try {
+            builder = HttpRequest.newBuilder(request.uri()).timeout(request.timeout());
+        } catch (IllegalArgumentException e) {
+            // The JDK message quotes the whole URI, and a query can carry a secret.
+            return CompletableFuture.failedFuture(new IllegalArgumentException("the HTTP client cannot send to this URI"
+                    + " (scheme " + request.uri().getScheme() + ", host "
+                    + request.uri().getHost() + ")"));
+        }
         if ("http".equalsIgnoreCase(request.uri().getScheme())) {
             // On plain HTTP the client would ask to upgrade to HTTP/2 (h2c), and a Node server -- the
             // Agents Playground, most local stubs -- answers that by closing the socket. Over HTTPS the
@@ -76,7 +84,11 @@ final class JdkHttpTransport implements HttpTransport {
                 sent.cancel(true);
             }
         });
-        result.whenComplete((response, failure) -> timer.complete(null));
+        // A caller that cancels or completes the result ends the exchange with it.
+        result.whenComplete((response, failure) -> {
+            timer.complete(null);
+            sent.cancel(true);
+        });
         return result;
     }
 

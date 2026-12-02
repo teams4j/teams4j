@@ -76,16 +76,17 @@ whose message names the check. **Log the message, return a bare `401`.**
 | Option | Default | Why |
 |---|---|---|
 | `tenantId` | — | Adds your tenant's Entra issuers. Set by `builder(credentials)` |
-| `issuers` | `defaultIssuers(tenantId)` | Each accepted `iss` with the metadata document naming its keys. Replace for another cloud; `issuer(iss, uri)` adds one, or points one at a stub in tests |
+| `issuers` | `defaultIssuers(tenantId)` | Each accepted `iss` with the metadata document naming its keys. Replace for another cloud; `issuer(iss, uri)` adds one, or points one at a stub in tests. Any issuer but the Bot Framework's is held to the Entra rules above (caller, app token, loopback); another cloud's Bot Framework goes in through `channelIssuer(iss, uri)` |
 | `clockSkew` | 5 min | Tolerance on `exp` and `nbf` |
 | `keyCacheTtl` | 12 h | How long a fetched key set is trusted. If a refresh fails, the expired set still serves for up to 24 h and the endpoint is not fetched again for 30 s |
 | `allowedCallers` | — | App ids, besides your own, whose app-only Entra tokens are accepted: another agent, a skill host. Without a `serviceurl` claim their activity may only name a loopback `serviceUrl` |
 | `allowAnonymous` | off | **Development only.** A request with no `Authorization` header passes, as `VerifiedToken.isAnonymous()`, if its `serviceUrl` is a loopback address -- a reply may still carry the bot's token; a header that is present is still verified. For a local emulator such as the Agents Playground |
 
-`ActivityReceiver` is the two steps in one call: parse the body, verify the header against it. Parse
-first, because the `serviceUrl` check needs the activity. Because that parse runs before the token is
-checked, a body over `maxBodyLength` (1 MiB of characters by default, a constructor argument) is
-refused with `BodyTooLargeException` unparsed; the endpoint answers it `413`.
+`ActivityReceiver` is the steps in one call: verify the header, parse the body, hold the token to the
+activity's `serviceUrl`. The token comes first, because the parse is the expensive part: a request
+with a bad token is answered `401` whatever its body. A body over `maxBodyLength` (1 MiB of
+characters by default, a constructor argument) is refused with `BodyTooLargeException` unparsed; the
+endpoint answers it `413`.
 
 ### What arrives
 

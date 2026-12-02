@@ -55,6 +55,7 @@ public record Activity(
         @Nullable CardValue raw) {
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final int MAX_MENTION_TEXTS = 100;
 
     public Activity {
         attachments = attachments == null ? null : List.copyOf(attachments);
@@ -283,11 +284,21 @@ public record Activity(
         Set<String> seen = new HashSet<>();
         for (Mention mention : mentions()) {
             String m = mention.text();
-            if (m != null && !m.isEmpty() && seen.add(m)) {
-                stripped = stripped.replace(m, "");
+            // An <at> tag is left to the scan below; the sender chooses how many other texts there are.
+            if (m == null || m.isEmpty() || isAtTag(m) || !seen.add(m)) {
+                continue;
             }
+            if (seen.size() > MAX_MENTION_TEXTS) {
+                break;
+            }
+            // A literal pattern searches in linear time, which String.replace does not promise.
+            stripped = Pattern.compile(m, Pattern.LITERAL).matcher(stripped).replaceAll("");
         }
         return WHITESPACE.matcher(stripAtTags(stripped)).replaceAll(" ").trim();
+    }
+
+    private static boolean isAtTag(String s) {
+        return s.startsWith("<at>") && s.indexOf("</at>") == s.length() - 5;
     }
 
     // A scan, not a regex: a lazy <at>.*?</at> rescans to the end from every unclosed <at>.
