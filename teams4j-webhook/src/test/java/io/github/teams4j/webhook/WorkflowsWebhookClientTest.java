@@ -437,14 +437,26 @@ class WorkflowsWebhookClientTest {
     /** The remote end chooses the body, and a logging backend may keep the exception. */
     @Test
     void aLongErrorBodyIsCutAndKeptOnOneLine() {
-        server.stubFor(post(urlEqualTo(PATH))
-                .willReturn(aResponse().withStatus(400).withBody("line\nbreak ".repeat(100_000))));
+        server.stubFor(
+                post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(400).withBody("line\nbreak ".repeat(3_000))));
 
         WebhookResponseException thrown = catchThrowableOfType(
                 WebhookResponseException.class, () -> stubbed().build().send(card()));
 
         assertThat(thrown.getMessage()).hasSizeLessThan(1024).doesNotContain("\n");
         assertThat(thrown.body()).hasSize(4096);
+    }
+
+    /** A webhook answers in a line or two: more than 64 KiB is refused as it arrives, not buffered. */
+    @Test
+    void aResponseBodyOverTheLimitFailsTheSend() {
+        server.stubFor(
+                post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(400).withBody("x".repeat(100_000))));
+
+        assertThatThrownBy(() -> stubbed().build().send(card()))
+                .isInstanceOf(WebhookException.class)
+                .hasRootCauseInstanceOf(io.github.teams4j.http.ResponseTooLargeException.class);
+        server.verify(1, postRequestedFor(urlEqualTo(PATH)));
     }
 
     /**

@@ -87,6 +87,9 @@ public final class WorkflowsWebhookClient {
 
     private static final System.Logger LOG = System.getLogger(WorkflowsWebhookClient.class.getName());
 
+    /** A webhook answers in a line or two; the remote end must not choose how much the caller buffers. */
+    private static final long MAX_RESPONSE_BYTES = 64 * 1024;
+
     /**
      * Hosts of the Microsoft 365 connector webhooks retired in May 2026. A caller pointing at one
      * has an old URL, and would otherwise see only an opaque HTTP error at send time.
@@ -111,9 +114,11 @@ public final class WorkflowsWebhookClient {
         this.url = builder.url;
         this.transport = builder.transport != null
                 ? builder.transport
-                : HttpTransport.jdk(HttpClient.newBuilder()
-                        .connectTimeout(builder.connectTimeout)
-                        .build());
+                : HttpTransport.jdk(
+                        HttpClient.newBuilder()
+                                .connectTimeout(builder.connectTimeout)
+                                .build(),
+                        MAX_RESPONSE_BYTES);
         this.envelopeWriter =
                 new EnvelopeWriter(builder.cardWriter != null ? builder.cardWriter : CardWriter.discover());
         this.validator = TeamsProfileValidator.forWebhook();
@@ -610,7 +615,7 @@ public final class WorkflowsWebhookClient {
 
         /** The JDK client to use, wrapped as a transport. */
         public Builder httpClient(HttpClient httpClient) {
-            return transport(HttpTransport.jdk(Objects.requireNonNull(httpClient, "httpClient")));
+            return transport(HttpTransport.jdk(Objects.requireNonNull(httpClient, "httpClient"), MAX_RESPONSE_BYTES));
         }
 
         /**

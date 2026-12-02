@@ -154,6 +154,25 @@ class TeamsAlertDispatcherTest {
         assertThat(failures).hasSize(1);
     }
 
+    /** The worker is the appender: if a failure ends it, every later event is lost without a word. */
+    @Test
+    void theWorkerOutlivesAnErrorFromAFailedSend() {
+        server.stubFor(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(400)));
+        List<Throwable> failures = new CopyOnWriteArrayList<>();
+        TeamsAlertDispatcher dispatcher = stubbed()
+                .onFailure((message, cause) -> {
+                    failures.add(cause);
+                    throw new StackOverflowError("from the listener");
+                })
+                .build();
+
+        dispatcher.offer(alert("com.acme.A", "one", "one"));
+        dispatcher.offer(alert("com.acme.B", "two", "two"));
+        dispatcher.close(DRAIN);
+
+        assertThat(failures).hasSize(2);
+    }
+
     @Test
     void acceptsNothingOnceClosed() {
         TeamsAlertDispatcher dispatcher = stubbed().build();

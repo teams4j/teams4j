@@ -158,10 +158,15 @@ public final class TeamsAlertDispatcher implements AutoCloseable {
             } catch (PayloadTooLargeException e) {
                 client.send(AlertCard.of(pending.alert, title, pending.repeats, lost, maxStackLines, true));
             }
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
+            // An Error too: a dead worker would lose every later event without a word.
             // Counted with the dropped, so the next card that does arrive says something was lost.
             dropped.addAndGet(lost + 1);
-            onFailure.accept("teams4j: a log event could not be posted to Teams", e);
+            try {
+                onFailure.accept("teams4j: a log event could not be posted to Teams", e);
+            } catch (Throwable ignored) {
+                // the listener was the last resort
+            }
         }
     }
 
