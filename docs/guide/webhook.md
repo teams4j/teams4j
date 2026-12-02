@@ -116,8 +116,8 @@ not become the failure.
 | `CardValidationException` | The card will not work in Teams. `issues()` says why | No. Fix the card |
 | `PayloadTooLargeException` | Over 28 KB. `sizeBytes()`, `limitBytes()` | No. Shrink the card |
 | `WebhookRateLimitException` | `FAIL_FAST` mode and the pacer said wait. `retryAfter()` | Yes, after `retryAfter()` |
-| `WebhookResponseException` | A non-2xx after the retries were used up. `statusCode()`, `body()`, `attempts()`, `retryAfter()` | Depends on the status |
-| `WebhookTransportException` | Connection failure after the retries, or a timeout (not retried: it may have been delivered). `attempts()` | Yes, if a duplicate is acceptable |
+| `WebhookResponseException` | A non-2xx after the retries were used up. `statusCode()`, `body()` (the first 4096 characters), `attempts()`, `retryAfter()`. The message carries a one-line excerpt of the body | Depends on the status |
+| `WebhookTransportException` | Connection failure after the retries, a timeout (not retried: it may have been delivered), or a response body over 64 KiB (not retried either). `attempts()` | Yes, if a duplicate is acceptable |
 
 A successful send returns `WebhookResponse` with `statusCode()`, `body()` and `attempts()`. The
 endpoint answers `202 Accepted`, not `200`, and as above, `202` means "queued",
@@ -131,7 +131,7 @@ default.
 | Option | Default | Notes |
 |---|---|---|
 | `transport(HttpTransport)` | The JDK `HttpClient`, with the connect timeout below | One method to implement over OkHttp, Ktor or any other client; see [the bot guide](./bot#bring-your-own-http-client) |
-| `httpClient(HttpClient)` | — | A configured JDK client, wrapped as the transport above |
+| `httpClient(HttpClient)` | — | A configured JDK client, wrapped as the transport above. Over the JDK client a response body is read up to 64 KiB; a transport of your own sets its own limit |
 | `cardWriter(CardWriter)` | Discovered via `ServiceLoader` | Names the JSON binding explicitly; see [JSON binding](./json-binding) |
 | `validation(ValidationMode)` | `ENFORCE` | |
 | `rateLimit(RateLimitMode)` | `BLOCK` | |
