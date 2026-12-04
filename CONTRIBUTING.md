@@ -178,6 +178,9 @@ Comments explain *why* in a line or two; a comment restating the line below it i
 
 ## Tests
 
+**New behaviour comes with its tests, in the same pull request**: a feature with tests of what it
+does, a fix with a regression test that fails without it. `./gradlew test` runs them all.
+
 Prefer a test that would have caught the bug over one that describes the fix. The suite leans
 on a few patterns worth knowing before adding to it:
 
