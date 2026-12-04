@@ -38,7 +38,7 @@ ktor = "3.0.3"
 logback = "1.6.8"
 # Compile-only in teams4j-log4j2, as Logback is above.
 log4j = "2.26.1"
-spotless = "8.11.0"
+spotless = "8.12.0"
 # Release only: uploads the locally staged repository to the Central Portal. It does not sign
 # -- Gradle's signing plugin does, and exactly one of the two may be active. It stays in the root
 # `plugins {}` block: on the buildSrc classpath its JGit collides with Spotless's (7.x dropped
