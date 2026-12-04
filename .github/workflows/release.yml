@@ -188,7 +188,12 @@ jobs:
         env:
           JRELEASER_MAVENCENTRAL_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_USERNAME }}
           JRELEASER_MAVENCENTRAL_TOKEN: ${{ secrets.JRELEASER_MAVENCENTRAL_TOKEN }}
-        run: ./gradlew jreleaserDeploy --stacktrace
+        run: ./gradlew jreleaserDeploy
+
+      # Gradle reports "Unexpected error"; the Portal's answer is in JReleaser's trace.
+      - name: Show the JReleaser trace
+        if: failure()
+        run: tail -n 80 build/jreleaser/trace.log || true
 
       - name: Draft the GitHub release
         if: github.event_name == 'push'

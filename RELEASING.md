@@ -57,6 +57,8 @@ git push origin main vX.Y.Z
 5. Set `teams4jVersion` in `examples/gradle.properties` and `-PapiBaseline` in `ci.yml` to the new
    version.
 
+On a failure, use **Re-run all jobs**: the provenance job reports its own failures (a timeout of the
+Sigstore transparency log, usually) as success, so re-running the failed jobs alone repeats them.
 On a failure in the upload, JReleaser's trace is in the job log. A deployment that was uploaded can
 be dropped in the Portal and the run started again; a tag that was pushed stays.
 
