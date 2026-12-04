@@ -336,11 +336,18 @@ public final class ConnectorClient {
 
     public CompletableFuture<PagedMembers> getPagedMembersAsync(
             ConversationReference to, @Nullable String continuationToken) {
+        return page(to, continuationToken).thenApply(Page::members);
+    }
+
+    private record Page(PagedMembers members, int chars) {}
+
+    private CompletableFuture<Page> page(ConversationReference to, @Nullable String continuationToken) {
         StringBuilder path = new StringBuilder(conversationUri(to)).append("/pagedmembers");
         if (continuationToken != null && !continuationToken.isBlank()) {
             path.append("?continuationToken=").append(segment(continuationToken));
         }
-        return get("getPagedMembers", URI.create(path.toString())).thenApply(json -> {
+        return getBody("getPagedMembers", URI.create(path.toString())).thenApply(body -> {
+            CardValue json = body.json();
             List<TeamsChannelAccount> members = new ArrayList<>();
             for (CardValue element : Json.list(json, "members")) {
                 TeamsChannelAccount member = TeamsChannelAccount.fromJson(element);
@@ -348,13 +355,19 @@ public final class ConnectorClient {
                     members.add(member);
                 }
             }
-            return new PagedMembers(members, Json.str(json, "continuationToken"));
+            return new Page(
+                    new PagedMembers(members, Json.str(json, "continuationToken")),
+                    body.text().length());
         });
     }
 
     public CompletableFuture<List<TeamsChannelAccount>> getMembersAsync(ConversationReference to) {
+        return getMembersAsync(to, MAX_MEMBERS_CHARS);
+    }
+
+    CompletableFuture<List<TeamsChannelAccount>> getMembersAsync(ConversationReference to, long maxChars) {
         Objects.requireNonNull(to, "to");
-        return collect(to, null, new ArrayList<>());
+        return collect(to, null, new ArrayList<>(), new HashSet<>(), 1, maxChars);
     }
 
     // Far above Teams' own ceiling (a team of 25,000 members, 500 a page), and the end of a
@@ -362,20 +375,24 @@ public final class ConnectorClient {
     static final int MAX_MEMBER_PAGES = 1000;
     static final int MAX_MEMBERS = 100_000;
     static final int MAX_CONTINUATION_TOKEN_LENGTH = 4096;
-
-    private CompletableFuture<List<TeamsChannelAccount>> collect(
-            ConversationReference to, @Nullable String continuationToken, List<TeamsChannelAccount> into) {
-        return collect(to, continuationToken, into, new HashSet<>(), 1);
-    }
+    // Pages are bounded one by one; this bounds what they add up to in memory.
+    static final long MAX_MEMBERS_CHARS = 64L * 1024 * 1024;
 
     private CompletableFuture<List<TeamsChannelAccount>> collect(
             ConversationReference to,
             @Nullable String continuationToken,
             List<TeamsChannelAccount> into,
             Set<String> seen,
-            int page) {
+            int page,
+            long charsLeft) {
         // Async, so a Connector that answers at once does not deepen the stack page by page.
-        return getPagedMembersAsync(to, continuationToken).thenComposeAsync(paged -> {
+        return page(to, continuationToken).thenComposeAsync(fetched -> {
+            PagedMembers paged = fetched.members();
+            long left = charsLeft - fetched.chars();
+            if (left < 0) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "getMembers stopped after " + page + " pages: the responses add up to too much to keep"));
+            }
             into.addAll(paged.members());
             if (into.size() > MAX_MEMBERS) {
                 return CompletableFuture.failedFuture(new IllegalStateException(
@@ -394,16 +411,16 @@ public final class ConnectorClient {
                 return CompletableFuture.failedFuture(new IllegalStateException("getMembers stopped after " + page
                         + " pages: the Connector " + (repeated ? "repeated a continuation token" : "kept paging")));
             }
-            return collect(to, next, into, seen, page + 1);
+            return collect(to, next, into, seen, page + 1, left);
         });
     }
 
     public CompletableFuture<TeamsChannelAccount> getMemberAsync(ConversationReference to, String userId) {
         URI uri = URI.create(conversationUri(to) + "/members/" + segment(Objects.requireNonNull(userId, "userId")));
-        return get("getMember", uri).thenApply(json -> {
-            TeamsChannelAccount member = TeamsChannelAccount.fromJson(json);
+        return getBody("getMember", uri).thenApply(body -> {
+            TeamsChannelAccount member = TeamsChannelAccount.fromJson(body.json());
             if (member == null) {
-                throw new IllegalStateException("getMember returned no member: " + json);
+                throw new IllegalStateException("getMember returned no member: " + quoteBody(body.text()));
             }
             return member;
         });
@@ -441,6 +458,12 @@ public final class ConnectorClient {
 
     /** A GET whose 2xx body is JSON; anything else is the exception for it. */
     private CompletableFuture<CardValue> get(String operation, URI uri) {
+        return getBody(operation, uri).thenApply(Body::json);
+    }
+
+    private record Body(String text, CardValue json) {}
+
+    private CompletableFuture<Body> getBody(String operation, URI uri) {
         return Retrying.run(retryPolicy, delayer, operation, attempt -> exchange("GET", uri, null, false))
                 .thenApply(outcome -> {
                     String body = succeeded(operation, outcome);
@@ -448,7 +471,7 @@ public final class ConnectorClient {
                     if (json == null) {
                         throw new IllegalStateException(operation + " did not return JSON: " + quoteBody(body));
                     }
-                    return json;
+                    return new Body(body, json);
                 });
     }
 

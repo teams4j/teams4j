@@ -146,16 +146,18 @@ public class TeamsBotAutoConfiguration {
     static SmartInitializingSingleton teams4jBotAnonymousGuard(
             ObjectProvider<BotTokenVerifier> verifiers,
             ObjectProvider<ActivityReceiver> receivers,
+            ObjectProvider<ActivityEndpoint> endpoints,
             ObjectProvider<BotCredentials> credentials,
             ObjectProvider<ConnectorClient> connectors) {
         return () -> {
             boolean anonymous = verifiers.stream().anyMatch(BotTokenVerifier::allowsAnonymous)
-                    || receivers.stream().anyMatch(ActivityReceiver::allowsAnonymous);
+                    || receivers.stream().anyMatch(ActivityReceiver::allowsAnonymous)
+                    || endpoints.stream().anyMatch(ActivityEndpoint::allowsAnonymous);
             boolean credentialed = credentials.stream().findAny().isPresent()
                     || connectors.stream().anyMatch(ConnectorClient::sendsToken);
             if (anonymous && credentialed) {
-                throw new IllegalStateException("teams4j.bot.allow-anonymous (or a BotTokenVerifier or"
-                        + " ActivityReceiver that allows anonymous requests) cannot be combined with credentials"
+                throw new IllegalStateException("teams4j.bot.allow-anonymous (or a BotTokenVerifier,"
+                        + " ActivityReceiver or ActivityEndpoint that allows anonymous requests) cannot be combined with credentials"
                         + " (teams4j.bot.app-secret, a BotCredentials bean, or a ConnectorClient that sends a"
                         + " token): remove the secret for local emulator runs");
             }

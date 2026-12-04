@@ -1,6 +1,7 @@
 package io.github.teams4j.spring.webhook;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Objects;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -80,7 +81,15 @@ public class TeamsWebhookAutoConfiguration {
             ObjectProvider<HttpTransport> transport) {
         // Non-null because of the condition above. Checked rather than assumed, so removing that
         // condition fails here with a sentence instead of at the first send.
-        URI url = Objects.requireNonNull(properties.getUrl(), "teams4j.webhook.url");
+        String configured = Objects.requireNonNull(properties.getUrl(), "teams4j.webhook.url");
+        URI url;
+        try {
+            url = new URI(configured.strip());
+        } catch (URISyntaxException e) {
+            // Reason and index only: the value is the credential.
+            throw new IllegalArgumentException(
+                    "teams4j.webhook.url is not a valid URI: " + e.getReason() + " at index " + e.getIndex());
+        }
         WorkflowsWebhookClient.Builder builder = WorkflowsWebhookClient.builder(url)
                 .validation(properties.getValidation())
                 .rateLimit(properties.getRateLimit())

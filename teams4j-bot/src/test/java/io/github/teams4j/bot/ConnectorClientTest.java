@@ -508,6 +508,52 @@ class ConnectorClientTest {
                 .hasMessageContaining("repeated a continuation token");
     }
 
+    /** Each page is bounded by the transport; what the pages add up to is bounded here. */
+    @Test
+    void pagesThatAddUpToTooMuchStopThePaging() {
+        String name = "n".repeat(1000);
+        server.stubFor(get(urlEqualTo(CONVERSATION_PATH + "/pagedmembers"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"continuationToken\":\"x\",\"members\":[{\"id\":\"1\",\"name\":\"" + name
+                                + "\"}]}")));
+        server.stubFor(get(urlEqualTo(CONVERSATION_PATH + "/pagedmembers?continuationToken=x"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"members\":[{\"id\":\"2\",\"name\":\"" + name + "\"}]}")));
+        ConnectorClient client = client().build();
+
+        assertThat(client.getMembersAsync(where(), 4096).join()).hasSize(2);
+        assertThatThrownBy(() -> client.getMembersAsync(where(), 1500).join())
+                .hasRootCauseInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("add up to too much");
+    }
+
+    /** The response is the remote's text: an excerpt of it, quoted, and never the whole of it. */
+    @Test
+    void aMemberResponseWithNoMemberIsQuotedInPart() {
+        server.stubFor(get(urlEqualTo(CONVERSATION_PATH + "/members/29%3A1"))
+                .willReturn(aResponse().withStatus(200).withBody("[\"forged\\nline" + "x".repeat(100_000) + "\"]")));
+
+        assertThatThrownBy(() -> client().build().getMember(where(), "29:1"))
+                .hasMessageContaining("getMember returned no member")
+                .satisfies(e -> {
+                    assertThat(e.getMessage()).hasSizeLessThan(10_000);
+                    assertThat(e.getMessage()).doesNotContain("\n");
+                });
+    }
+
+    /** The sender of an activity chooses its serviceUrl: a run of slashes cost a copy per slash. */
+    @Test
+    void aLongRunOfTrailingSlashesIsStrippedInOnePass() {
+        String url = "https://smba.trafficmanager.net/emea" + "/".repeat(1_000_000);
+
+        long start = System.nanoTime();
+        ConversationReference reference = ConversationReference.of(url, "c");
+        assertThat(System.nanoTime() - start).isLessThan(2_000_000_000L);
+        assertThat(reference.serviceUrl()).hasToString("https://smba.trafficmanager.net/emea");
+    }
+
     @Test
     void looksUpOneMemberAndA404IsAConnectorException() {
         server.stubFor(get(urlEqualTo(CONVERSATION_PATH + "/members/29%3A1"))

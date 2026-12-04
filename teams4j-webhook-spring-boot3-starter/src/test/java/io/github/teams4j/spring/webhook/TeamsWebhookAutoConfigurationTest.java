@@ -170,6 +170,30 @@ class TeamsWebhookAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed());
     }
 
+    /** The URL is the credential: a value that is not a URI, such as a quoted one, must not be printed. */
+    @Test
+    void aUrlThatIsNotAUriFailsStartupWithoutBeingQuoted() {
+        for (String bad :
+                new String[] {"\"" + URL + "?sig=S3CRET\"", "<" + URL + "?sig=S3CRET>", URL + "?sig=S3CRET|x"}) {
+            runner.withPropertyValues("teams4j.webhook.url=" + bad).run(context -> {
+                assertThat(context).hasFailed();
+                for (Throwable t = context.getStartupFailure(); t != null; t = t.getCause()) {
+                    assertThat(t.getMessage()).doesNotContain("S3CRET");
+                }
+            });
+        }
+    }
+
+    /** Spring's own URI conversion encoded the escapes of a Workflows URL a second time. */
+    @Test
+    void percentEscapesInTheUrlAreKept() {
+        String escaped = URL + "?sp=%2Ftriggers%2Fmanual%2Frun&sig=abc";
+        runner.withPropertyValues("teams4j.webhook.url=" + escaped)
+                .run(context -> assertThat(
+                                context.getBean(WorkflowsWebhookClient.class).url())
+                        .hasToString(escaped));
+    }
+
     /**
      * Pointing a local profile at a stub is the one reason to lift that check, so it takes an
      * explicit property rather than a `WorkflowsWebhookClient` bean of one's own — the builder

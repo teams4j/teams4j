@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -51,7 +52,16 @@ final class JdkHttpTransport implements HttpTransport {
             // version is negotiated in the handshake and nothing changes.
             builder.version(HttpClient.Version.HTTP_1_1);
         }
-        request.headers().forEach(builder::header);
+        for (Map.Entry<String, String> header : request.headers().entrySet()) {
+            try {
+                builder.header(header.getKey(), header.getValue());
+            } catch (IllegalArgumentException e) {
+                // The JDK message quotes the value, and Authorization carries the token.
+                String name = header.getKey().matches("[A-Za-z0-9-]{1,64}") ? header.getKey() : "a request";
+                return CompletableFuture.failedFuture(
+                        new IllegalArgumentException("the HTTP client refuses the " + name + " header"));
+            }
+        }
         String body = request.body();
         builder.method(
                 request.method(),

@@ -43,9 +43,10 @@ public record ConversationReference(URI serviceUrl, String conversationId) {
 
     static URI normalise(URI serviceUrl) {
         String text = serviceUrl.toString();
-        while (text.endsWith("/")) {
-            text = text.substring(0, text.length() - 1);
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) == '/') {
+            end--;
         }
-        return URI.create(text);
+        return end == text.length() ? serviceUrl : URI.create(text.substring(0, end));
     }
 }

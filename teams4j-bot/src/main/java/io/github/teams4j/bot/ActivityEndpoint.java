@@ -61,6 +61,11 @@ public final class ActivityEndpoint {
         this.codec = Objects.requireNonNull(codec, "codec");
     }
 
+    /** Whether a request with no {@code Authorization} header is accepted; see {@link BotTokenVerifier#allowsAnonymous()}. */
+    public boolean allowsAnonymous() {
+        return receiver.allowsAnonymous();
+    }
+
     /**
      * As {@link #handle(String, String, ActivityHandler)}, reading the body through
      * {@link ActivityReceiver#readBody}: an oversized body is answered {@code 413} before it is buffered.

@@ -1,6 +1,5 @@
 package io.github.teams4j.spring.webhook;
 
-import java.net.URI;
 import java.time.Duration;
 
 import org.jspecify.annotations.Nullable;
@@ -23,8 +22,9 @@ public class TeamsWebhookProperties {
     /**
      * Webhook URL, created from a Teams channel's Workflows menu. No client is created without it.
      * It carries its own signature, so treat it as a secret and inject it rather than committing it.
+     * Text, not a {@code URI}: Spring quotes a value it cannot convert in its failure report.
      */
-    private @Nullable URI url;
+    private @Nullable String url;
 
     /** What to do with the findings of the Teams profile validator before sending. */
     private ValidationMode validation = ValidationMode.ENFORCE;
@@ -60,11 +60,11 @@ public class TeamsWebhookProperties {
      */
     private boolean allowPlainHttp;
 
-    public @Nullable URI getUrl() {
+    public @Nullable String getUrl() {
         return url;
     }
 
-    public void setUrl(@Nullable URI url) {
+    public void setUrl(@Nullable String url) {
         this.url = url;
     }
 

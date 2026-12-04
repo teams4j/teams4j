@@ -209,6 +209,20 @@ class ActivityTest {
                 .isEqualTo("hi");
     }
 
+    /** Compiling a literal pattern is quadratic for a periodic text: one too long to be a mention is left alone. */
+    @Test
+    void aVeryLongMentionTextIsNotSearchedFor() {
+        String m = "ab".repeat(200_000);
+        Activity a = Activity.parse(
+                codec,
+                "{\"type\":\"message\",\"text\":\"" + m + " hi\",\"entities\":[{\"type\":\"mention\",\"text\":\"" + m
+                        + "\"}]}");
+
+        long start = System.nanoTime();
+        assertThat(a.textWithoutMentions()).isEqualTo(m + " hi");
+        assertThat(System.nanoTime() - start).isLessThan(1_000_000_000L);
+    }
+
     /** Unclosed tags stay, and cost a scan, not a rescan from each one: a regex took seconds here. */
     @Test
     void unclosedMentionTagsAreLeftInLinearTime() {

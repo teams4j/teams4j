@@ -56,6 +56,8 @@ public record Activity(
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final int MAX_MENTION_TEXTS = 100;
+    // Compiling a literal pattern is quadratic in its length for a periodic text.
+    private static final int MAX_MENTION_TEXT_LENGTH = 1024;
 
     public Activity {
         attachments = attachments == null ? null : List.copyOf(attachments);
@@ -285,7 +287,7 @@ public record Activity(
         for (Mention mention : mentions()) {
             String m = mention.text();
             // An <at> tag is left to the scan below; the sender chooses how many other texts there are.
-            if (m == null || m.isEmpty() || isAtTag(m) || !seen.add(m)) {
+            if (m == null || m.isEmpty() || m.length() > MAX_MENTION_TEXT_LENGTH || isAtTag(m) || !seen.add(m)) {
                 continue;
             }
             if (seen.size() > MAX_MENTION_TEXTS) {

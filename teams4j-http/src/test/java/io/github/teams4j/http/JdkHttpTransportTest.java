@@ -109,6 +109,26 @@ class JdkHttpTransportTest {
                 .hasMessageNotContaining("S3CRET");
     }
 
+    /** The JDK's message quotes a header value it refuses, and Authorization carries the token. */
+    @Test
+    void aHeaderTheClientRefusesFailsWithoutBeingQuoted() {
+        CompletableFuture<HttpExchange.Response> sent = HttpTransport.jdk(
+                        HttpClient.newBuilder().build())
+                .send(new HttpExchange.Request(
+                        "POST",
+                        URI.create("https://example.com/x"),
+                        Map.of("Authorization", "Bearer S3CRET\n"),
+                        "{}",
+                        Duration.ofSeconds(5)));
+
+        assertThatThrownBy(() -> sent.get(10, TimeUnit.SECONDS))
+                .hasCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Authorization")
+                .hasMessageNotContaining("S3CRET")
+                .cause()
+                .hasNoCause();
+    }
+
     /** Answers the head and one byte of a longer body, then waits for the client to hang up. */
     private static void stall(ServerSocket server, CompletableFuture<Void> headSent) {
         try (Socket socket = server.accept()) {

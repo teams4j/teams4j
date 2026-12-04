@@ -158,6 +158,17 @@ class TeamsBotAutoConfigurationTest {
                         .hasMessageContaining("cannot be combined with credentials"));
     }
 
+    /** The receiver inside an endpoint bean need not be a bean itself. */
+    @Test
+    void anAnonymousEndpointOfTheApplicationsOwnWithASecretFailsAtStartup() {
+        runner.withPropertyValues(CREDENTIALS)
+                .withUserConfiguration(OwnTransport.class, OwnAnonymousEndpoint.class)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasMessageContaining("cannot be combined with credentials"));
+    }
+
     @Test
     void anAnonymousVerifierOfTheApplicationsOwnWithASecretFailsAtStartup() {
         runner.withPropertyValues(CREDENTIALS)
@@ -302,6 +313,15 @@ class TeamsBotAutoConfigurationTest {
         ActivityReceiver activityReceiver() {
             return new ActivityReceiver(
                     BotTokenVerifier.builder("app-id").allowAnonymous().build());
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OwnAnonymousEndpoint {
+        @Bean
+        ActivityEndpoint activityEndpoint() {
+            return new ActivityEndpoint(new ActivityReceiver(
+                    BotTokenVerifier.builder("app-id").allowAnonymous().build()));
         }
     }
 

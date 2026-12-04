@@ -374,10 +374,11 @@ public final class BotTokenVerifier {
 
     private static String strip(String url) {
         String s = url.trim();
-        while (s.endsWith("/")) {
-            s = s.substring(0, s.length() - 1);
+        int end = s.length();
+        while (end > 0 && s.charAt(end - 1) == '/') {
+            end--;
         }
-        return s;
+        return s.substring(0, end);
     }
 
     // ---- keys ------------------------------------------------------------------------------
