@@ -18,6 +18,10 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// Not src/test/java: OpenSSF Scorecard looks for Jazzer's imports to tell that a project is fuzzed, and
+// skips every path under src/test/. The inputs stay in src/test/resources, where Jazzer writes findings.
+sourceSets.test { java.setSrcDirs(listOf("src/fuzz/java")) }
+
 // The schema the model is generated from: the card target is strict only about cards it accepts.
 val cardSchema = rootProject.layout.projectDirectory.file("codegen/schemas/adaptive-card-1.6.0.json")
 tasks.withType<Test>().configureEach {

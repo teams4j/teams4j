@@ -150,7 +150,7 @@ tasks.withType<Test>().configureEach {
 // smaller problem.
 configure<SpotlessExtension> {
     java {
-        target("src/main/java/**/*.java", "src/test/java/**/*.java")
+        target("src/main/java/**/*.java", "src/test/java/**/*.java", "src/fuzz/java/**/*.java")
         // palantir-java-format rather than google-java-format, chosen by measuring both against
         // this tree: palantir reformatted 23 files and 617 lines, google-java-format 62 files and
         // 10,990. Most of that gap is style -- palantir is 4-space/120-column, which is what this
