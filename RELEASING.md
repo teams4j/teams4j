@@ -66,11 +66,11 @@ environment allows tags `v*`).
 ## Verifying a release
 
 ```bash
-# provenance: this jar was built by release.yml from this tag (github.com/slsa-framework/verifier)
+# provenance: this jar was built by release.yml from this tag (github.com/slsa-framework/verifier).
+# The tag is pinned in the builder: the verifier does not check expected_tag for this provenance.
 slsa-verifier build teams4j-X.Y.Z.intoto.jsonl teams4j-webhook-X.Y.Z.jar \
   --param expected_source:github.com/teams4j/teams4j \
-  --param expected_tag:vX.Y.Z \
-  --param 'trusted_builders:[https://github.com/teams4j/teams4j/.github/workflows/release.yml]' \
+  --param 'trusted_builders:[https://github.com/teams4j/teams4j/.github/workflows/release.yml@refs/tags/vX.Y.Z]' \
   --require-signatures --level 3
 ```
 
