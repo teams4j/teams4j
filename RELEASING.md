@@ -6,7 +6,7 @@ the Central Portal; a maintainer approves the job that holds the secrets and pre
 | Job | Holds | Does |
 |---|---|---|
 | `build` | nothing | builds and tests the tag, stages every module, hashes the result |
-| `provenance` | the workflow's OIDC identity | signs a [SLSA Build Level 3](https://slsa.dev/spec/v1.0/levels) provenance over those hashes |
+| `provenance` | an OIDC identity of its own | [slsa-framework/actions](https://github.com/slsa-framework/actions) signs a [SLSA Build Level 3](https://slsa.dev/spec/v1.0/levels) provenance over those hashes |
 | `sign and upload` | the `release` environment | signs the staged files, uploads them, drafts the GitHub release |
 
 The last job builds nothing and waits for a reviewer, so the code that produces the artifacts never
@@ -57,8 +57,6 @@ git push origin main vX.Y.Z
 5. Set `teams4jVersion` in `examples/gradle.properties` and `-PapiBaseline` in `ci.yml` to the new
    version.
 
-On a failure, use **Re-run all jobs**: the provenance job reports its own failures (a timeout of the
-Sigstore transparency log, usually) as success, so re-running the failed jobs alone repeats them.
 On a failure in the upload, JReleaser's trace is in the job log. A deployment that was uploaded can
 be dropped in the Portal and the run started again; a tag that was pushed stays.
 
@@ -68,10 +66,12 @@ environment allows tags `v*`).
 ## Verifying a release
 
 ```bash
-# provenance: this jar was built by release.yml from this tag
-slsa-verifier verify-artifact teams4j-webhook-X.Y.Z.jar \
-  --provenance-path teams4j-X.Y.Z.intoto.jsonl \
-  --source-uri github.com/teams4j/teams4j --source-tag vX.Y.Z
+# provenance: this jar was built by release.yml from this tag (github.com/slsa-framework/verifier)
+slsa-verifier build teams4j-X.Y.Z.intoto.jsonl teams4j-webhook-X.Y.Z.jar \
+  --param expected_source:github.com/teams4j/teams4j \
+  --param expected_tag:vX.Y.Z \
+  --param 'trusted_builders:[https://github.com/teams4j/teams4j/.github/workflows/release.yml]' \
+  --require-signatures --level 3
 ```
 
 The provenance covers every jar, POM, module file and SBOM on Central, by SHA-256. Each module also

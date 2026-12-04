@@ -1,7 +1,0 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/suzuki-shunsuke/pinact/refs/heads/main/json-schema/pinact.json
-version: 3
-
-ignore_actions:
-  # The SLSA generator verifies itself by its tag.
-  - name: slsa-framework/slsa-github-generator/\.github/workflows/generator_generic_slsa3\.yml
-    ref: v\d+\.\d+\.\d+

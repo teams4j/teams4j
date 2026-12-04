@@ -98,21 +98,22 @@ jobs:
           retention-days: 5
 
   # SLSA Build Level 3: the provenance is written and signed outside the build, by a workflow the
-  # build cannot alter.
+  # build cannot alter. It watches the build job, which is why the last job is not in its way.
   provenance:
     name: provenance
     needs: build
     permissions:
       actions: read
       id-token: write
-      # Asked for by the generator's release-upload job, which upload-assets: false leaves unused.
-      contents: write
-    # The generator verifies itself by its tag, so it cannot be pinned to a commit.
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0 # zizmor: ignore[unpinned-uses]
+      contents: read
+    uses: slsa-framework/actions/.github/workflows/attest_actions.yml@319b4deaa17afa912337a6f797b78fbe611eaf0a # v0.2.3
     with:
+      watch-jobs: build
+      collect-artifacts: false
       base64-subjects: ${{ needs.build.outputs.hashes }}
-      provenance-name: teams4j-${{ needs.build.outputs.version }}.intoto.jsonl
-      upload-assets: false
+      # A released attester, verified against its own provenance; the default builds its main branch.
+      build-from-source: false
+      version: v0.1.2
 
   # The only job with secrets, behind the release environment's approval. It builds nothing.
   publish:
@@ -164,8 +165,11 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: teams4j-${{ needs.build.outputs.version }}.intoto.jsonl
+          name: slsa-attestations
           path: build/provenance
+
+      - name: Name the provenance
+        run: mv build/provenance/provenance.intoto.json "build/teams4j-$VERSION.intoto.jsonl"
 
       - name: Sign
         env:
@@ -204,4 +208,4 @@ jobs:
           ./gradlew jreleaserChangelog
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$VERSION" \
             --notes-file build/jreleaser/release/CHANGELOG.md \
-            "build/teams4j-$VERSION.zip" "build/teams4j-$VERSION.zip.asc" build/provenance/*.intoto.jsonl
+            "build/teams4j-$VERSION.zip" "build/teams4j-$VERSION.zip.asc" "build/teams4j-$VERSION.intoto.jsonl"
