@@ -72,6 +72,8 @@ japicmp = "0.4.6"
 # Coverage: the agent on every test task, one report in the root project (testCodeCoverageReport),
 # uploaded to Codecov by CI. Not Kover: it measures only modules with the Kotlin plugin.
 jacoco = "0.8.16"
+# One CycloneDX SBOM per published module, next to its jar (publish-conventions).
+cyclonedx = "3.6.1"
 
 [libraries]
 jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson" }
@@ -126,6 +128,7 @@ kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.
 detekt-gradle = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 dokka-gradle = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 japicmp-gradle = { module = "me.champeau.gradle:japicmp-gradle-plugin", version.ref = "japicmp" }
+cyclonedx-gradle = { module = "org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin", version.ref = "cyclonedx" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }

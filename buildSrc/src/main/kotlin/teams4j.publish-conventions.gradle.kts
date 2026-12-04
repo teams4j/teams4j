@@ -17,6 +17,38 @@ plugins.withId("java-platform") {
     }
 }
 
+// A CycloneDX SBOM of what the module brings at run time, published as <artifact>-<version>-cyclonedx.json.
+// Everything that varies between two builds of one commit is off, so the file is reproducible.
+plugins.withId("java-library") {
+    apply(plugin = "org.cyclonedx.bom")
+    val sbom = tasks.named<org.cyclonedx.gradle.CyclonedxDirectTask>("cyclonedxDirectBom") {
+        includeConfigs = listOf("runtimeClasspath")
+        includeBomSerialNumber = false
+        includeBuildSystem = false
+        // Stated, or the plugin reads the git remote, which is ssh on one clone and https on the next.
+        externalReferences = listOf(
+            org.cyclonedx.model.ExternalReference().apply {
+                type = org.cyclonedx.model.ExternalReference.Type.VCS
+                url = "$repoUrl.git"
+            }
+        )
+        xmlOutput.unsetConvention()
+        jsonOutput = layout.buildDirectory.file("reports/cyclonedx-direct/${project.name}-${project.version}-cyclonedx.json")
+        // The plugin has no switch for the one field left that changes on every run.
+        val json = jsonOutput
+        doLast {
+            val file = json.get().asFile
+            file.writeText(file.readText().replace(Regex("""\n\s*"timestamp"\s*:\s*"[^"]*","""), ""))
+        }
+    }
+    publishing.publications.named<MavenPublication>("maven") {
+        artifact(sbom.flatMap { it.jsonOutput }) {
+            classifier = "cyclonedx"
+            extension = "json"
+        }
+    }
+}
+
 // Central Portal requires name, description, url, licence, developer and scm. The description
 // differs per module, so each module's build file sets pom.description itself.
 val artifactName = project.name

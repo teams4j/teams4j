@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.detekt.gradle)
     implementation(libs.dokka.gradle)
     implementation(libs.japicmp.gradle)
+    implementation(libs.cyclonedx.gradle)
     // This classpath is the parent of the root build's, so its Jackson is the one every root plugin
     // runs on. Dokka pulls in 2.15; JReleaser (applied from the root, see the catalog for why not
     // from here) ships a 2.22 YAML parser that calls into jackson-core methods 2.15 lacks, and
