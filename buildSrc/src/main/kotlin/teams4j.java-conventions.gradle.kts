@@ -5,6 +5,7 @@ plugins {
     `java-library`
     id("com.diffplug.spotless")
     id("net.ltgt.errorprone")
+    jacoco
 }
 
 // Kept in step with gradle/libs.versions.toml by hand: a precompiled script plugin's `plugins`
@@ -32,6 +33,16 @@ java {
 // reachable through its extension.
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 val jspecify = libs.findLibrary("jspecify").orElseThrow()
+
+jacoco {
+    toolVersion = libs.findVersion("jacoco").orElseThrow().requiredVersion
+}
+
+// Only teams4j's own classes are instrumented: probes deepen every frame, and the nesting-limit
+// tests measure the stack Jackson needs.
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> { includes = listOf("io.github.teams4j.*") }
+}
 
 dependencies {
     "compileOnly"(jspecify)

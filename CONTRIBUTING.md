@@ -17,6 +17,7 @@ Nothing else. The Gradle wrapper brings its own Gradle.
 ./gradlew build          # compile, test, Spotless, NullAway — the whole gate
 ./gradlew test           # tests only
 ./gradlew spotlessApply  # fix formatting rather than being told about it
+./gradlew testCodeCoverageReport  # coverage of the whole build: build/reports/jacoco/testCodeCoverageReport/html
 ```
 
 `build` is what CI runs, so if it passes locally the build job will too.

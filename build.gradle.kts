@@ -8,6 +8,30 @@ plugins {
     base
     alias(libs.plugins.git.version)
     alias(libs.plugins.jreleaser)
+    `jacoco-report-aggregation`
+}
+
+// One coverage report for the whole build: `./gradlew testCodeCoverageReport`, XML for Codecov (CI
+// uploads it) and HTML to read. The Boot 4 starters compile the Boot 3 starters' sources, so they
+// are left out rather than counted twice; codegen and the fuzz module are not published.
+dependencies {
+    listOf(
+        "cards", "cards-kotlin", "cards-jackson2", "cards-jackson3", "cards-kotlinx", "teams-profile", "http",
+        "webhook", "webhook-kotlin", "webhook-spring-boot3-starter", "logging-core", "logback", "log4j2",
+        "bot", "bot-kotlin", "bot-spring-boot3-starter", "bot-ktor",
+    ).forEach { jacocoAggregation(project(":teams4j-$it")) }
+}
+
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+reporting {
+    reports {
+        register<JacocoCoverageReport>("testCodeCoverageReport") {
+            testSuiteName = "test"
+        }
+    }
 }
 
 // The version is the nearest `vX.Y.Z` tag, so a release is a tag and nothing in the tree changes.

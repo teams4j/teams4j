@@ -38,6 +38,17 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
+      # One JaCoCo report over the tests `build` just ran; the `coverage` job uploads it.
+      - name: Merge the coverage report
+        run: ./gradlew testCodeCoverageReport --stacktrace
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: build/reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml
+          if-no-files-found: error
+          retention-days: 5
+
       # The Java modules' ABI against the last release (the Kotlin ones are `checkKotlinAbi`, in `build`).
       # Moves to each new version on release; RELEASING.md says when.
       - name: Check binary compatibility with the last release
@@ -73,6 +84,40 @@ jobs:
               git status --short -- "${generated[@]}"
               exit 1
             }
+
+  # Apart from `build`, so the job that runs the build has no identity to offer: Codecov trusts the
+  # OIDC token, and no upload secret is stored. A fork's pull request gets no such token and uploads
+  # tokenless.
+  coverage:
+    name: upload coverage
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      # Codecov maps the report's packages onto the files of this commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-report
+          path: coverage
+
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: coverage/testCodeCoverageReport.xml
+          disable_search: true
+          # Coverage is reported, not gated: an outage at Codecov must not fail a pull request.
+          fail_ci_if_error: false
 
   jackson-latest:
     # The POMs name the Jackson baseline; this proves the newest 2.x still works.

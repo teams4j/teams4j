@@ -25,6 +25,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("teams4j.cardSchema", cardSchema.asFile.path)
     // Jazzer appends its agent to the boot class path, which turns CDS off with a VM warning anyway.
     jvmArgs("-Xshare:off")
+    // Jazzer instruments the classes itself; a second agent rewriting them is not worth the risk.
+    extensions.configure<JacocoTaskExtension> { isEnabled = false }
 }
 
 // `test` runs each fuzz test in regression mode: over the committed inputs under

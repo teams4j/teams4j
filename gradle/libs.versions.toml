@@ -69,6 +69,9 @@ dokka = "2.3.0"
 # Binary-compatibility gate for the Java modules, which the Kotlin plugin's ABI validation does not
 # cover.
 japicmp = "0.4.6"
+# Coverage: the agent on every test task, one report in the root project (testCodeCoverageReport),
+# uploaded to Codecov by CI. Not Kover: it measures only modules with the Kotlin plugin.
+jacoco = "0.8.16"
 
 [libraries]
 jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson" }
