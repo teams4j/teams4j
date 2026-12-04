@@ -2,10 +2,10 @@ name: Scorecard supply-chain security
 
 on:
   branch_protection_rule:
+  # No push trigger: Binary-Artifacts needs CI (wrapper-validation) to have passed on HEAD first.
   schedule:
-    - cron: '15 11 * * 4'
-  push:
-    branches: [main]
+    - cron: '15 11 * * *'
+  workflow_dispatch:
 
 permissions: {}
 
