@@ -1,0 +1,39 @@
+name: GitHub Packages mirror
+
+# Copies a release from Maven Central to GitHub Packages once the GitHub release is published, which
+# RELEASING.md puts after the Portal's Publish: the mirror never holds a version Central does not.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to mirror (X.Y.Z), already on Maven Central
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: mirror
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Waits for Central to serve the version, then copies every file of it, signatures included.
+      - name: Copy from Maven Central
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version || github.event.release.tag_name }}
+        run: VERSION="${TAG#v}" python3 .github/scripts/mirror_packages.py

@@ -83,12 +83,8 @@ new version and open a PR with the `.buildspec` alone; their CI rebuilds it.
 
 ## GitHub Packages mirror
 
-Not part of the workflow. After the Portal step, from the tag on a machine with the signing key
-(`signing.gnupg.keyName` in `~/.gradle/gradle.properties`) and a token with `write:packages`
-(`GITHUB_TOKEN` or `gpr.key`):
-
-```bash
-./gradlew publishAllPublicationsToGitHubPackagesRepository
-```
+Publishing the GitHub release starts `packages-mirror.yml`, which waits for Maven Central to serve
+the version and copies every file of it to GitHub Packages, signatures included. That is why the
+draft is published after the Portal step. Run by hand with a version, it mirrors one that is missing.
 
 `jreleaserDeploy -PreleaseStage=FULL` publishes without the Portal step. Do not use it.

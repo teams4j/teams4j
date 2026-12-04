@@ -190,10 +190,9 @@ publishing.repositories.maven {
     url = rootProject.layout.buildDirectory.dir("staging-deploy").get().asFile.toURI()
 }
 
-// GitHub Packages, a mirror of what goes to Central: the same signed artifacts, published directly
-// after the Portal step (`publishAllPublicationsToGitHubPackagesRepository`). Reading from it needs
-// a token too, so Central stays the address the docs give. Credentials are looked up only when a
-// task publishes here; a build without them is unaffected.
+// GitHub Packages. Releases reach it by packages-mirror.yml, a copy of what Central serves; this is
+// for publishing there by hand. Reading from it needs a token too, so Central stays the address the
+// docs give. Credentials are looked up only when a task publishes here.
 publishing.repositories.maven {
     name = "GitHubPackages"
     url = uri("https://maven.pkg.github.com/teams4j/teams4j")
