@@ -158,10 +158,13 @@ the `WorkflowsWebhookClient` bean yourself. The auto-configuration backs off ent
 
 ```java
 @Bean
-WorkflowsWebhookClient workflowsWebhookClient(HttpClient shared, @Value("${teams4j.webhook.url}") URI url) {
-    return WorkflowsWebhookClient.builder(url).httpClient(shared).maxAttempts(5).build();
+WorkflowsWebhookClient workflowsWebhookClient(HttpClient shared, @Value("${teams4j.webhook.url}") String url) {
+    return WorkflowsWebhookClient.builder(webhookUri(url)).httpClient(shared).maxAttempts(5).build();
 }
 ```
+
+`webhookUri` is the few lines in [Taking over](../guide/spring-boot#taking-over): the URL is taken as a
+`String` so that a malformed one is never printed.
 
 ## 8. In tests
 

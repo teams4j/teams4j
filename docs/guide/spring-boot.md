@@ -59,10 +59,22 @@ declaring the bean yourself. The auto-configuration backs off entirely through
 
 ```java
 @Bean
-WorkflowsWebhookClient workflowsWebhookClient(@Value("${teams4j.webhook.url}") URI url) {
-    return WorkflowsWebhookClient.builder(url).maxAttempts(5).build();
+WorkflowsWebhookClient workflowsWebhookClient(@Value("${teams4j.webhook.url}") String url) {
+    return WorkflowsWebhookClient.builder(webhookUri(url)).maxAttempts(5).build();
+}
+
+static URI webhookUri(String url) {
+    try {
+        return new URI(url.strip());
+    } catch (URISyntaxException e) {
+        throw new IllegalArgumentException("teams4j.webhook.url is not a valid URI: " + e.getReason());
+    }
 }
 ```
+
+Take the URL as a `String` and parse it yourself, as above. A `URI` parameter lets Spring do the
+conversion, and when that fails Spring prints the value — the URL, signature included — in the
+startup failure. The JDK's own `URISyntaxException` message quotes it too, hence the rethrow.
 
 A shared HTTP client needs no takeover: declare one `HttpTransport` bean and every teams4j client
 the starters create sends through it.
