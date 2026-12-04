@@ -79,9 +79,8 @@ publishing.publications.withType<MavenPublication>().configureEach {
     }
 }
 
-// Releases are signed on a maintainer's machine, never in CI: `signing.gnupg.keyName` in
-// ~/.gradle/gradle.properties uses the local gpg agent. SIGNING_KEY (armored) is the fallback.
-// Without either, the build passes unsigned.
+// The release workflow builds unsigned and signs the staged files in a job of its own, so the build
+// never holds the key. `signing.gnupg.keyName` (the local gpg agent) or SIGNING_KEY signs here instead.
 signing {
     val key = providers.environmentVariable("SIGNING_KEY").orNull
     val gpgKeyName = providers.gradleProperty("signing.gnupg.keyName").orNull
@@ -95,8 +94,10 @@ signing {
     }
 }
 
-// A release must not reach a repository unsigned because the key happened to be missing.
+// A release must not reach a repository unsigned because the key happened to be missing. The staging
+// directory is not one: the release workflow signs what is in it.
 tasks.withType<PublishToMavenRepository>().configureEach {
+    if (name.endsWith("ToStagingRepository")) return@configureEach
     // Locals, so the action captures values rather than the script (configuration cache).
     val releaseVersion = !project.version.toString().endsWith("SNAPSHOT")
     val signingConfigured = project.extensions.getByType<SigningExtension>().isRequired

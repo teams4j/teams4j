@@ -15,6 +15,8 @@ Only the latest release receives security fixes.
 
 ## Verifying artifacts
 
-Every artifact on Maven Central is signed with the maintainer's GPG key. Releases are built and
-signed on a maintainer's machine; no signing key or publishing token is stored in GitHub. See
-[RELEASING.md](RELEASING.md) for the details.
+Every artifact on Maven Central is signed with the maintainer's GPG key and published with a
+CycloneDX SBOM. Releases are built by `release.yml` from the tag, with
+[SLSA Build Level 3](https://slsa.dev/spec/v1.0/levels) provenance attached to the GitHub release;
+the signing key and the publishing token are held by an environment that a maintainer approves per
+release. [RELEASING.md](RELEASING.md) says how to verify one.
