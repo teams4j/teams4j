@@ -66,9 +66,14 @@ jobs:
           --config p/java --config p/kotlin --config p/security-audit --config p/secrets
           --sarif --output semgrep.sarif --error
 
+      # Code scanning ignores SARIF suppressions, so nosemgrep findings would open alerts.
+      - name: Drop suppressed findings
+        if: always()
+        run: jq 'del(.runs[].results[] | select(.suppressions))' semgrep.sarif > semgrep.filtered.sarif
+
       - name: Upload SARIF results
         if: always()
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          sarif_file: semgrep.sarif
+          sarif_file: semgrep.filtered.sarif
           category: semgrep
