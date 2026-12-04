@@ -137,15 +137,7 @@ public final class WorkflowsWebhookClient {
 
     /** A client for the given webhook URL, with every default in {@link Builder}. */
     public static WorkflowsWebhookClient create(String url) {
-        URI parsed;
-        try {
-            parsed = new URI(Objects.requireNonNull(url, "url").strip());
-        } catch (URISyntaxException e) {
-            // Neither the input nor the JDK message that quotes it: the URL is the credential.
-            throw new IllegalArgumentException(
-                    "the webhook URL is not a valid URI: " + e.getReason() + " at index " + e.getIndex());
-        }
-        return builder(parsed).build();
+        return builder(url).build();
     }
 
     /** A client for the given webhook URL, with every default in {@link Builder}. */
@@ -156,6 +148,23 @@ public final class WorkflowsWebhookClient {
     /** Starts configuring a client. */
     public static Builder builder(URI url) {
         return new Builder(url);
+    }
+
+    /**
+     * Starts configuring a client for a URL held as text, as configuration holds it.
+     *
+     * @throws IllegalArgumentException if the text is not a URI; the message does not quote it
+     */
+    public static Builder builder(String url) {
+        URI parsed;
+        try {
+            parsed = new URI(Objects.requireNonNull(url, "url").strip());
+        } catch (URISyntaxException e) {
+            // Neither the input nor the JDK message that quotes it: the URL is the credential.
+            throw new IllegalArgumentException(
+                    "the webhook URL is not a valid URI: " + e.getReason() + " at index " + e.getIndex());
+        }
+        return new Builder(parsed);
     }
 
     /** The webhook this client posts to. */

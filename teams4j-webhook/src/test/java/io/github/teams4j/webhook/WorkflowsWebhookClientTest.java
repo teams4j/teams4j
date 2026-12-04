@@ -426,6 +426,13 @@ class WorkflowsWebhookClientTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasNoCause()
                 .hasMessageNotContaining("S3CRET");
+        assertThatThrownBy(() -> WorkflowsWebhookClient.builder("\"https://h.example/x?sig=S3CRET\""))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageNotContaining("S3CRET");
+        assertThat(WorkflowsWebhookClient.builder(" https://h.example/x?sp=%2Ftriggers ")
+                        .build()
+                        .url())
+                .hasToString("https://h.example/x?sp=%2Ftriggers");
         assertThatThrownBy(() -> WorkflowsWebhookClient.create(URI.create("https://a_b/x?sig=S3CRET")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageNotContaining("S3CRET");
