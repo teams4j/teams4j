@@ -13,15 +13,21 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.ThreadContext;
+import org.apache.logging.log4j.core.Filter;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.config.ConfigurationSource;
 import org.apache.logging.log4j.core.config.xml.XmlConfiguration;
+import org.apache.logging.log4j.core.filter.ThresholdFilter;
+import org.apache.logging.log4j.core.impl.Log4jLogEvent;
+import org.apache.logging.log4j.message.SimpleMessage;
 import org.apache.logging.log4j.status.StatusData;
 import org.apache.logging.log4j.status.StatusListener;
 import org.apache.logging.log4j.status.StatusLogger;
@@ -130,6 +136,43 @@ class TeamsAppenderTest {
         context.stop();
 
         server.verify(1, postRequestedFor(urlEqualTo(PATH)).withRequestBody(containing("disk at 91%")));
+    }
+
+    @Test
+    void canBeBuiltInCode() {
+        TeamsAppender appender = Objects.requireNonNull(TeamsAppender.newBuilder()
+                .setName("TEAMS")
+                .setUrl(server.baseUrl() + PATH)
+                .setTitle("orders-api")
+                .setThreshold(Level.WARN)
+                .setQueueSize(16)
+                .setMaxStackLines(5)
+                .setSuppressWindowMillis(0)
+                .setShutdownTimeoutMillis(20_000)
+                .setAllowPlainHttp(true)
+                .setFilter(ThresholdFilter.createFilter(Level.WARN, Filter.Result.NEUTRAL, Filter.Result.DENY))
+                .build());
+
+        appender.start();
+        appender.append(Log4jLogEvent.newBuilder()
+                .setLoggerName("com.acme.OrderService")
+                .setLevel(Level.WARN)
+                .setMessage(new SimpleMessage("disk at 91%"))
+                .build());
+        appender.stop(0, TimeUnit.MILLISECONDS);
+
+        server.verify(1, postRequestedFor(urlEqualTo(PATH)).withRequestBody(containing("disk at 91%")));
+    }
+
+    @Test
+    void withoutANameOrAUrlNothingIsBuiltAndTheStatusLoggerSaysWhy() {
+        assertThat(TeamsAppender.newBuilder().setUrl("https://example.com/x").build())
+                .isNull();
+        assertThat(TeamsAppender.newBuilder().setName("TEAMS").build()).isNull();
+
+        assertThat(statuses)
+                .extracting(status -> status.getMessage().getFormattedMessage())
+                .containsExactly("No name set for a Teams appender.", "No url set for the appender named \"TEAMS\".");
     }
 
     @Test

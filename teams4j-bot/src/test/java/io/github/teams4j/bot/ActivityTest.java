@@ -381,4 +381,29 @@ class ActivityTest {
         assertThat(Json.str(a.value(), "title")).isEqualTo("Standup");
         assertThat(Objects.requireNonNull(a.teamsChannelData()).meetingId()).isEqualTo("m-1");
     }
+
+    @Test
+    void channelDataIsWrittenAsItIsRead() {
+        TeamsChannelData data = TeamsChannelData.builder()
+                .team(new TeamsChannelData.TeamInfo("19:team", "Ops", "group-1"))
+                .channel(new TeamsChannelData.ChannelInfo("19:chan", "alerts", "standard"))
+                .tenantId("tenant-1")
+                .eventType("channelCreated")
+                .meetingId("m-1")
+                .notification(new TeamsChannelData.NotificationInfo(null, true, "https://example.com/r"))
+                .build();
+
+        CardValue json = codec.read(codec.write(data.toJson()));
+        TeamsChannelData again = Objects.requireNonNull(TeamsChannelData.fromJson(json));
+
+        assertThat(again).usingRecursiveComparison().ignoringFields("raw").isEqualTo(data);
+        assertThat(again.raw()).isEqualTo(json);
+    }
+
+    @Test
+    void aMentionIsWrittenAsTheEntityItIsReadFrom() {
+        Mention mention = new Mention(new ChannelAccount("29:u", "Vince", null), "<at>Vince</at>");
+
+        assertThat(Mention.fromEntity(mention.toEntity())).isEqualTo(mention);
+    }
 }

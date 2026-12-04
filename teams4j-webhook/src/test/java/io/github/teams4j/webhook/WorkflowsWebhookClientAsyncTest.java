@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -106,6 +107,50 @@ class WorkflowsWebhookClientAsyncTest {
         Throwable thrown = catchThrowable(future::join);
         assertThat(thrown).as("the send should have failed").isInstanceOf(CompletionException.class);
         return Objects.requireNonNull(thrown.getCause(), "a CompletionException always has a cause");
+    }
+
+    @Nested
+    class TransportFailures {
+
+        private WorkflowsWebhookClient.Builder failing(Throwable failure) {
+            return stubbed().transport(request -> CompletableFuture.failedFuture(failure));
+        }
+
+        @Test
+        void aConnectionFailureIsRetriedUntilTheAttemptsAreSpent() {
+            assertThat(failureOf(failing(new IOException("reset")).build().sendAsync(card())))
+                    .isInstanceOf(WebhookTransportException.class)
+                    .hasMessage("the webhook request failed after 3 attempts");
+        }
+
+        @Test
+        void aTransportsOwnRuntimeFailureComesOutAsItIs() {
+            IllegalStateException broken = new IllegalStateException("pool closed");
+
+            assertThat(failureOf(failing(broken).build().sendAsync(card()))).isSameAs(broken);
+        }
+
+        @Test
+        void aTransportThatThrowsInsteadOfFailingItsFutureEndsTheSendToo() {
+            IllegalStateException broken = new IllegalStateException("pool closed");
+            WorkflowsWebhookClient client = stubbed()
+                    .transport(request -> {
+                        throw broken;
+                    })
+                    .build();
+
+            assertThat(failureOf(client.sendAsync(card()))).isSameAs(broken);
+        }
+
+        @Test
+        void aSchedulerThatFailsEndsTheSend() {
+            IllegalStateException stopped = new IllegalStateException("scheduler stopped");
+            WorkflowsWebhookClient client = failing(new IOException("reset"))
+                    .delayer(duration -> CompletableFuture.failedFuture(stopped))
+                    .build();
+
+            assertThat(failureOf(client.sendAsync(card()))).isSameAs(stopped);
+        }
     }
 
     @Test

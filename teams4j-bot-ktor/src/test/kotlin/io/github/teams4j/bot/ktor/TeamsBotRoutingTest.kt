@@ -127,6 +127,37 @@ class TeamsBotRoutingTest {
         }
 
     @Test
+    fun `a body within the byte limit but over the character limit is 413`() =
+        testApplication {
+            routing {
+                teamsBot(ActivityReceiver(BotTokenVerifier.builder(appId).build(), codec, 64), codec = codec) { null }
+            }
+            val response = client.post("/api/messages") { setBody("\"" + "a".repeat(100) + "\"") }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.PayloadTooLarge)
+        }
+
+    @Test
+    fun `signing keys that cannot be fetched are 503`() =
+        testApplication {
+            val verifier =
+                BotTokenVerifier
+                    .builder(appId)
+                    .transport(FakeTransport())
+                    .jsonCodec(codec)
+                    .issuer(TestTokens.ISSUER, metadata)
+                    .build()
+            routing { teamsBot(ActivityReceiver(verifier, codec), codec = codec) { null } }
+            val response =
+                client.post("/api/messages") {
+                    header(HttpHeaders.Authorization, token())
+                    setBody(message)
+                }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.ServiceUnavailable)
+        }
+
+    @Test
     fun `a body that is not json is 400`() =
         app {
             val response =

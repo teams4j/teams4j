@@ -11,10 +11,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -29,6 +32,7 @@ import io.github.teams4j.cards.AdaptiveCard;
 import io.github.teams4j.cards.TextBlock;
 import io.github.teams4j.cards.dsl.Actions;
 import io.github.teams4j.cards.dsl.Cards;
+import io.github.teams4j.http.HttpExchange;
 import io.github.teams4j.teams.profile.Severity;
 import io.github.teams4j.teams.profile.TeamsLimits;
 import io.github.teams4j.teams.profile.ValidationMode;
@@ -420,6 +424,111 @@ class WorkflowsWebhookClientTest {
     }
 
     /** The URL is the credential: a malformed one must not come back in a message. */
+    @Nested
+    class TransportFailures {
+
+        private WorkflowsWebhookClient failing(Throwable failure) {
+            return stubbed()
+                    .transport(request -> CompletableFuture.failedFuture(failure))
+                    .build();
+        }
+
+        @Test
+        void aConnectionFailureIsRetriedUntilTheAttemptsAreSpent() {
+            WebhookTransportException thrown = catchThrowableOfType(
+                    WebhookTransportException.class,
+                    () -> failing(new IOException("reset")).send(card()));
+
+            assertThat(thrown).hasMessage("the webhook request failed after 3 attempts");
+            assertThat(thrown.attempts()).isEqualTo(3);
+        }
+
+        @Test
+        void aTransportsOwnRuntimeFailureComesOutAsItIs() {
+            IllegalStateException broken = new IllegalStateException("pool closed");
+
+            assertThatThrownBy(() -> failing(broken).send(card())).isSameAs(broken);
+        }
+
+        @Test
+        void anyOtherFailureEndsTheSend() {
+            Exception odd = new Exception("odd");
+
+            assertThatThrownBy(() -> failing(odd).send(card()))
+                    .isInstanceOf(WebhookTransportException.class)
+                    .hasMessage("the webhook request failed")
+                    .hasCause(odd);
+        }
+
+        @Test
+        void anInterruptWhileSendingCancelsTheRequest() {
+            CompletableFuture<HttpExchange.Response> inFlight = new CompletableFuture<>();
+            WorkflowsWebhookClient client =
+                    stubbed().transport(request -> inFlight).build();
+
+            Thread.currentThread().interrupt();
+            try {
+                assertThatThrownBy(() -> client.send(card()))
+                        .isInstanceOf(WebhookTransportException.class)
+                        .hasMessageContaining("interrupted while sending");
+                assertThat(inFlight).isCancelled();
+            } finally {
+                assertThat(Thread.interrupted()).as("the flag is left set").isTrue();
+            }
+        }
+
+        @Test
+        void anInterruptWhileWaitingToRetryEndsTheSend() {
+            WorkflowsWebhookClient client = stubbed()
+                    .transport(request -> CompletableFuture.failedFuture(new IOException("reset")))
+                    .sleeper(duration -> {
+                        throw new InterruptedException();
+                    })
+                    .build();
+
+            try {
+                assertThatThrownBy(() -> client.send(card()))
+                        .isInstanceOf(WebhookTransportException.class)
+                        .hasMessageContaining("interrupted while waiting");
+            } finally {
+                assertThat(Thread.interrupted()).as("the flag is left set").isTrue();
+            }
+        }
+    }
+
+    @Test
+    void theBuilderRefusesNumbersThatCannotWork() {
+        assertThatThrownBy(() -> stubbed().maxAttempts(0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("maxAttempts");
+        assertThatThrownBy(() -> stubbed().maxPayloadBytes(0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("maxPayloadBytes");
+    }
+
+    @Test
+    void thePayloadLimitCanBeTightened() {
+        assertThatThrownBy(() -> stubbed().maxPayloadBytes(10).build().send(card()))
+                .isInstanceOf(PayloadTooLargeException.class);
+    }
+
+    @Test
+    void aJdkClientOfYourOwnCarriesTheRequest() {
+        server.stubFor(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(202)));
+
+        WebhookResponse response =
+                stubbed().httpClient(HttpClient.newHttpClient()).build().send(card());
+
+        assertThat(response.statusCode()).isEqualTo(202);
+    }
+
+    @Test
+    void aClientCanBeCreatedFromAUri() {
+        URI url = URI.create("https://example.com/workflows/abc");
+
+        assertThat(WorkflowsWebhookClient.create(url).url()).isEqualTo(url);
+    }
+
     @Test
     void aMalformedUrlIsRefusedWithoutBeingQuoted() {
         assertThatThrownBy(() -> WorkflowsWebhookClient.create("https://h.example/x?sig=S3CRET bad"))

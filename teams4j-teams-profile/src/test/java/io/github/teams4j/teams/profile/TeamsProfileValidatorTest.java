@@ -28,7 +28,12 @@ import io.github.teams4j.cards.Image;
 import io.github.teams4j.cards.ImageSet;
 import io.github.teams4j.cards.Media;
 import io.github.teams4j.cards.MediaSource;
+import io.github.teams4j.cards.RichTextBlock;
+import io.github.teams4j.cards.Table;
+import io.github.teams4j.cards.TableCell;
+import io.github.teams4j.cards.TableRow;
 import io.github.teams4j.cards.TextBlock;
+import io.github.teams4j.cards.TextRun;
 
 class TeamsProfileValidatorTest {
 
@@ -500,6 +505,66 @@ class TeamsProfileValidatorTest {
 
             assertThat(WEBHOOK.validate(card)).isEmpty();
         }
+    }
+
+    @Test
+    void aSubmitInATableCellOrATextRunIsStillAnError() {
+        TableCell cell = TableCell.builder()
+                .items(List.of(ActionSet.builder().actions(List.of(submit())).build()))
+                .selectAction(submit())
+                .build();
+        AdaptiveCard card = card(
+                        Table.builder()
+                                .rows(List.of(
+                                        TableRow.builder().build(),
+                                        TableRow.builder().cells(List.of(cell)).build()))
+                                .build(),
+                        RichTextBlock.builder()
+                                .inlines(List.of(TextRun.builder()
+                                        .text("tap")
+                                        .selectAction(submit())
+                                        .build()))
+                                .build())
+                .build();
+
+        assertThat(WEBHOOK.validate(card))
+                .extracting(ValidationIssue::path)
+                .containsExactly(
+                        "body[0].rows[1].cells[0].items[0].actions[0]",
+                        "body[0].rows[1].cells[0].selectAction",
+                        "body[1].inlines[0].selectAction");
+    }
+
+    @Test
+    void elementsWithNothingInsideAreWalkedWithoutComplaint() {
+        AdaptiveCard card = card(
+                        Table.builder().build(),
+                        ColumnSet.builder().build(),
+                        ActionSet.builder()
+                                .actions(List.of(
+                                        ActionShowCard.builder().title("More").build()))
+                                .build())
+                .version("1")
+                .build();
+
+        assertThat(WEBHOOK.validate(card)).isEmpty();
+    }
+
+    @Test
+    void whatCannotBeParsedIsNotJudged() {
+        AdaptiveCard card = card(
+                        Image.builder().url("https://exa mple.com/a.bmp").build(),
+                        Image.builder().url("mailto:a.bmp").width("widepx").build(),
+                        media("https://exa mple.com/v.mp4", "video/mp4"),
+                        media("data:video/mp4;base64,AAAA", "video/mp4"))
+                .build();
+
+        assertThat(WEBHOOK.validate(card)).isEmpty();
+    }
+
+    @Test
+    void aValidatorCanBeMadeForARouteHeldAsAValue() {
+        assertThat(TeamsProfileValidator.of(TeamsContext.BOT).context()).isEqualTo(TeamsContext.BOT);
     }
 
     private static AdaptiveCard.Builder card(CardElement... body) {
