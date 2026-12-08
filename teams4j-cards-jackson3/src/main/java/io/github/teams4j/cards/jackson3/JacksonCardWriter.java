@@ -9,10 +9,7 @@ import tools.jackson.databind.ObjectWriter;
 import io.github.teams4j.cards.AdaptiveCard;
 import io.github.teams4j.cards.CardWriter;
 
-/**
- * The Jackson binding's {@link CardWriter}. Registered with {@link java.util.ServiceLoader}, so
- * {@link CardWriter#discover()} finds it; construct one directly to use a mapper of your own.
- */
+/** The Jackson binding's {@link CardWriter}, registered with {@link java.util.ServiceLoader}. */
 public final class JacksonCardWriter implements CardWriter {
 
     private final ObjectWriter writer;

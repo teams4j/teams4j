@@ -1,7 +1,5 @@
 name: GitHub Packages mirror
 
-# Copies a release from Maven Central to GitHub Packages once the GitHub release is published, which
-# RELEASING.md puts after the Portal's Publish: the mirror never holds a version Central does not.
 on:
   release:
     types: [published]
@@ -31,7 +29,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Waits for Central to serve the version, then copies every file of it, signatures included.
       - name: Copy from Maven Central
         env:
           GITHUB_TOKEN: ${{ github.token }}

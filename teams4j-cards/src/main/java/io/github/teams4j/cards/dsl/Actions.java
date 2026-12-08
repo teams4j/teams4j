@@ -14,12 +14,7 @@ import io.github.teams4j.cards.AdaptiveCard;
 import io.github.teams4j.cards.CardValue;
 import io.github.teams4j.cards.TargetElement;
 
-/**
- * Factory methods for card actions.
- *
- * <p>{@link CardBuilder} has shorthands for the actions a Workflows webhook accepts; this is for
- * the rest — {@code Action.Submit} above all — and for an action value needed on its own.
- */
+/** Factory methods for card actions. */
 public final class Actions {
 
     private Actions() {}
@@ -29,18 +24,12 @@ public final class Actions {
         return ActionOpenUrl.builder().title(title).url(url).build();
     }
 
-    /**
-     * Gathers the card's inputs and posts them back. Not accepted by {@link Cards#webhookCard()}:
-     * a Workflows webhook has no bot behind it to receive the submission.
-     */
+    /** Gathers the card's inputs and posts them back. Not accepted by {@link Cards#webhookCard()}. */
     public static ActionSubmit submit(String title) {
         return ActionSubmit.builder().title(title).build();
     }
 
-    /**
-     * Submits with a payload. {@code data} is a plain JSON value as {@link CardValue#ofJava}
-     * accepts; an arbitrary object is not converted here, and that method says what to do with one.
-     */
+    /** Submits with a payload; {@code data} is a plain JSON value as {@link CardValue#ofJava} accepts. */
     public static ActionSubmit submit(String title, @Nullable Object data) {
         return ActionSubmit.builder().title(title).data(toJson(data)).build();
     }

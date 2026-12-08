@@ -1,11 +1,5 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
-/**
- * Fails `check` when the published runtime graph carries a forbidden group.
- *
- * See [ForbiddenRuntimeDependenciesExtension] for why this is a build check and not a test.
- */
-
 val forbidden = extensions.create<ForbiddenRuntimeDependenciesExtension>("forbiddenRuntimeDependencies")
 forbidden.groups.convention(emptySet())
 

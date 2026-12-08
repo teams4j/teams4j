@@ -3,12 +3,7 @@ package io.github.teams4j.codegen;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Diagnostic tool showing what the schema actually yields, run via {@code ./gradlew :codegen:report}.
- *
- * <p>Measures the properties that could not be narrowed ({@link Ir.Ref.Opaque}) and the parser
- * warnings, so {@code overrides.json} is filled in from evidence rather than guesswork.
- */
+/** Diagnostic for {@code ./gradlew :codegen:report}: unnarrowed properties and parser warnings. */
 public final class SchemaReport {
 
     public static void main(String[] args) throws Exception {

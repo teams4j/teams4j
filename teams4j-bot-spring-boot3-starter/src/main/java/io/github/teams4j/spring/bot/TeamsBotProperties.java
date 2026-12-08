@@ -15,25 +15,18 @@ import io.github.teams4j.teams.profile.ValidationMode;
 /**
  * Configuration for the auto-configured bot, bound from {@code teams4j.bot.*}.
  *
- * <p>Defaults mirror {@link ConnectorClient.Builder} and {@link BotTokenVerifier.Builder} so the
- * two cannot drift apart.
+ * <p>Defaults mirror {@link ConnectorClient.Builder} and {@link BotTokenVerifier.Builder}.
  */
 @ConfigurationProperties(prefix = "teams4j.bot")
 public class TeamsBotProperties {
 
-    /**
-     * The Microsoft App ID of the bot registration. No bot beans are created without it. It is also
-     * the audience every inbound token must carry.
-     */
+    /** The Microsoft App ID of the bot registration. No bot beans are created without it. */
     private @Nullable String appId;
 
     /** The client secret of the registration. Inject it; never commit it. */
     private @Nullable String appSecret;
 
-    /**
-     * The home tenant of a single-tenant registration, which is what the Developer Portal creates
-     * by default. Leave unset for a multi-tenant registration.
-     */
+    /** The home tenant of a single-tenant registration. Leave unset for a multi-tenant one. */
     private @Nullable String tenantId;
 
     /** Where the messaging endpoint listens; what the registration's messaging endpoint URL ends in. */
@@ -63,24 +56,13 @@ public class TeamsBotProperties {
     /** How long a fetched signing key set is trusted before a routine refresh. */
     private Duration keyCacheTtl = Duration.ofHours(12);
 
-    /**
-     * Development only. Accept a request with no {@code Authorization} header, as a local emulator
-     * such as the Agents Playground sends; a header that is present is still verified. Never where
-     * the endpoint is reachable from the internet. Refused together with {@code app-secret}: an
-     * unauthenticated request must not get a reply that carries the bot's token.
-     */
+    /** Development only: accept a request with no {@code Authorization} header. Refused with {@code app-secret}. */
     private boolean allowAnonymous = false;
 
-    /**
-     * Other applications, by app id, whose Entra-issued tokens may call the bot: another agent, a
-     * skill host. The bot's own app id is always allowed.
-     */
+    /** App ids of other applications whose Entra-issued tokens may call the bot. */
     private List<String> allowedCallers = new ArrayList<>();
 
-    /**
-     * The hosts an activity's {@code serviceUrl} may name; a leading dot matches any subdomain.
-     * Loopback is always allowed. Default {@link ConnectorClient#DEFAULT_SERVICE_URL_HOSTS}.
-     */
+    /** The hosts an activity's {@code serviceUrl} may name; a leading dot matches any subdomain. */
     private List<String> serviceUrlHosts = new ArrayList<>(ConnectorClient.DEFAULT_SERVICE_URL_HOSTS);
 
     /** The longest request body accepted, in characters; a longer one is answered {@code 413} unparsed. */

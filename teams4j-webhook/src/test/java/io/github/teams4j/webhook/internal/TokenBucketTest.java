@@ -44,7 +44,6 @@ class TokenBucketTest {
         assertThat(bucket.reserve()).isEqualTo(Duration.ofMillis(750));
     }
 
-    /** The reservation is what keeps concurrent callers from all waking at the same instant. */
     @Test
     void aReservationHoldsEvenWhileTheCallerIsWaiting() {
         TokenBucket bucket = bucket(4);
@@ -56,7 +55,6 @@ class TokenBucketTest {
         assertThat(bucket.reserve()).isEqualTo(Duration.ofMillis(250));
     }
 
-    /** An idle client must not have to wait, and must not bank credit while it was idle either. */
     @Test
     void idleTimeNeitherCostsNorAccumulatesCredit() {
         TokenBucket bucket = bucket(4);
@@ -80,7 +78,6 @@ class TokenBucketTest {
         assertThat(bucket.tryReserve()).isZero();
     }
 
-    /** A refused tryReserve must not consume the slot it just refused. */
     @Test
     void aRefusedTryReserveLeavesTheSlotAlone() {
         TokenBucket bucket = bucket(4);

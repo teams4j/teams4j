@@ -13,21 +13,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A JSON value the schema leaves genuinely open, held without binding to any one JSON library.
+ * An open JSON value, held without binding to any JSON library.
  *
- * <p>{@code Action.Submit.data} and {@code Action.Execute.data} carry whatever the card's author
- * wants returned to them, and there is nothing to narrow them to. Binding them to Jackson's
- * {@code JsonNode} would put {@code jackson-databind} in every consumer's signature, so they are
- * held as a value tree and each binding converts to its own representation.
- *
- * <p>Immutable, and it preserves what it was given: {@link Num} keeps the exact decimal it was
- * parsed from and {@link Obj} keeps insertion order, so round-tripping is byte-identical.
- *
- * <pre>{@code
- * CardValue data = CardValue.object(Map.of(
- *         "action", CardValue.of("approve"),
- *         "ticket", CardValue.of(4711)));
- * }</pre>
+ * <p>Immutable. {@link Num} keeps the exact decimal and {@link Obj} keeps insertion order.
  */
 public sealed interface CardValue {
 
@@ -47,10 +35,7 @@ public sealed interface CardValue {
         }
     }
 
-    /**
-     * A JSON number. {@link BigDecimal} rather than {@code double} so a card carrying {@code 3} is
-     * re-serialised as {@code 3}, not {@code 3.0}.
-     */
+    /** A JSON number. */
     record Num(BigDecimal value) implements CardValue {
         public Num {
             Objects.requireNonNull(value, "value");
@@ -118,13 +103,10 @@ public sealed interface CardValue {
     }
 
     /**
-     * Converts a plain Java value — {@code null}, {@link String}, {@link Number}, {@link Boolean},
-     * a string-keyed {@link Map}, an {@link Iterable}, an array, or a {@code CardValue} — into a
-     * {@code CardValue}, following nesting.
+     * Converts {@code null}, a {@link String}, {@link Number}, {@link Boolean}, string-keyed
+     * {@link Map}, {@link Iterable}, array or {@code CardValue}, following nesting.
      *
-     * <p>An arbitrary object is <b>not</b> handled: turning one into JSON means choosing fields,
-     * names and conventions, which is a binding's job. Convert it with your binding first
-     * ({@code CardValues.from(mapper, pojo)} in the Jackson module) and pass the result here.
+     * <p>An arbitrary object is not handled: convert it with your JSON binding first.
      *
      * @throws IllegalArgumentException if the value is not one of the shapes above
      */
@@ -174,7 +156,6 @@ public sealed interface CardValue {
                 + " the result to CardValue.ofJava; see its javadoc.");
     }
 
-    /** Keeps the number's own text where it has one, so nothing is widened or rounded. */
     private static BigDecimal decimalOf(Number number) {
         if (number instanceof BigDecimal decimal) {
             return decimal;
@@ -188,7 +169,6 @@ public sealed interface CardValue {
         if (number instanceof Double || number instanceof Float) {
             return BigDecimal.valueOf(number.doubleValue());
         }
-        // An unusual Number; its own toString is the best account of its value.
         return new BigDecimal(number.toString());
     }
 }

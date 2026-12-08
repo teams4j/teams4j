@@ -27,28 +27,9 @@ import java.io.IOException
 import java.util.concurrent.TimeoutException
 
 /**
- * The messaging endpoint as a Ktor route: `POST [path]`, the request verified through [receiver],
- * the activity handed to [handler], and its answer written back.
+ * The messaging endpoint as a Ktor route: `POST [path]`, verified through [receiver], handled by [handler].
  *
- * ```kotlin
- * routing {
- *     teamsBot(receiver) { activity ->
- *         val where = activity.conversationReference()
- *         if (activity.isMessage() && where != null) {
- *             connector.replyToActivityAwait(where, activity.id()!!, Activity.message("hi"))
- *         }
- *         null   // 200, empty
- *     }
- * }
- * ```
- *
- * What is answered follows [ActivityEndpoint]: `401` for a request that is not from the Bot
- * Framework (the reason goes to the application log), `413` for a body over the receiver's
- * [ActivityReceiver.maxBodyLength], `400` for a body that is not JSON, `503` when the signing keys
- * cannot be fetched, `200`
- * with an empty body when the handler returns null, and the [InvokeResponse]'s own status and body
- * otherwise. The handler suspends, so the waiting -- key fetch, Connector calls -- costs no thread;
- * an exception from it propagates to Ktor's status pages.
+ * Answers follow [ActivityEndpoint]. A null from [handler] answers an empty `200`; its exceptions propagate to Ktor.
  *
  * @param codec writes invoke bodies; by default the one on the classpath
  */
@@ -110,7 +91,6 @@ public fun Route.teamsBot(
     }
 }
 
-// The signing keys could not be fetched: the sender may retry, the request was not refused.
 private suspend fun RoutingContext.unavailable(e: Exception) {
     call.application.log.warn("teams4j: could not verify a request to the bot endpoint: {}", e.message)
     call.respond(HttpStatusCode.ServiceUnavailable)

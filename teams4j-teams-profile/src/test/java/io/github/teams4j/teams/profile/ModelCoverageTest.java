@@ -17,26 +17,11 @@ import org.junit.jupiter.api.Test;
 
 import io.github.teams4j.cards.AdaptiveCard;
 
-/**
- * An inventory of every place one generated type nests inside another.
- *
- * <p>{@link TeamsProfileValidator} walks the tree with an {@code instanceof} chain, whose failure
- * mode is silence: a container a future schema adds is never visited, and every rule stops applying
- * inside it without a test going red. This derives the tree's shape from the model and compares it
- * with a hand-written list.
- *
- * <p>A failure here after regenerating means the schema grew a nesting point. Decide whether the
- * validator should descend into it, then add the entry below.
- */
+/** Fails when a regenerated schema grows a nesting point: decide whether to walk it, then list it below. */
 class ModelCoverageTest {
 
     private static final String MODEL_PACKAGE = "io.github.teams4j.cards";
 
-    /**
-     * Every nesting point in the model, as {@code Owner.component}, grouped by what the validator
-     * does about it. Most of the unwalked ones hold no element, action or card, so nothing inside
-     * them can violate a Teams rule. The fallbacks are the exception, and are marked as such.
-     */
     private static final Set<String> EXPECTED_NESTING_POINTS = Set.of(
             // walked
             "ActionSet.actions",
@@ -91,9 +76,7 @@ class ModelCoverageTest {
             "ActionSubmit.data",
             "ActionExecute.data",
             "Arr.values",
-            // walked: a fallback is rendered when the primary cannot be, so every rule that holds
-            // for an element holds inside its fallback too. Reachable without naming all
-            // twenty-two owners because each union declares the accessor its members share.
+            // walked: fallbacks, since every rule holds inside one too
             "ActionExecute.fallback",
             "ActionOpenUrl.fallback",
             "ActionSet.fallback",
@@ -127,10 +110,6 @@ class ModelCoverageTest {
                 .isEqualTo(new TreeSet<>(EXPECTED_NESTING_POINTS));
     }
 
-    /**
-     * Walks the model from the card root, following sealed hierarchies, and reports every record
-     * component whose type is itself part of the model.
-     */
     private static Set<String> nestingPoints() {
         Set<String> points = new LinkedHashSet<>();
         Set<Class<?>> seen = new LinkedHashSet<>();
@@ -161,7 +140,6 @@ class ModelCoverageTest {
         return points;
     }
 
-    /** The model type a component points at, unwrapping a list, or null if it is not one. */
     private static @Nullable Class<?> modelTypeOf(RecordComponent component) {
         Class<?> raw = component.getType();
         if (List.class.equals(raw) && component.getGenericType() instanceof ParameterizedType parameterized) {

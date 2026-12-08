@@ -5,11 +5,8 @@ import java.util.Collection;
 /**
  * One thing {@link TeamsProfileValidator} found.
  *
- * @param severity how much it matters
- * @param rule one of the {@code RULE_*} constants on {@link TeamsProfileValidator}, stable so a
- *     caller can filter or suppress by rule rather than by message text
- * @param path where in the card it was found, in the shape {@code body[0].columns[2].items[1]}
- * @param message what is wrong, in terms of what Teams will do
+ * @param rule one of the stable {@code RULE_*} constants on {@link TeamsProfileValidator}
+ * @param path where in the card, in the shape {@code body[0].columns[2].items[1]}
  */
 public record ValidationIssue(Severity severity, String rule, String path, String message) {
 

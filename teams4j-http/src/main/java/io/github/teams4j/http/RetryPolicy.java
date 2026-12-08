@@ -13,19 +13,13 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.http.internal.Durations;
 
 /**
- * Decides whether a failed request is worth repeating, and how long to wait first.
+ * Decides whether a failed request is retried, and after how long.
  *
- * <p>Only 429 and 5xx are retried; every other 4xx means the request itself is wrong. Backoff is
- * exponential with full jitter — an even backoff makes clients that failed together retry together,
- * reproducing the burst. A usable {@code Retry-After} takes precedence, since the server knows when
- * it will be ready and the client does not.
- *
- * <p>{@link #decide} is the whole of that judgement, and it lives here rather than in the client so
- * the blocking and asynchronous send paths cannot drift apart: they differ only in how they wait.
+ * <p>Only 429 and 5xx are retried, with exponential backoff and full jitter; a usable
+ * {@code Retry-After} takes precedence.
  */
 public final class RetryPolicy {
 
-    /** Success carries nothing, so one instance serves every call. */
     private static final Decision DELIVER = new Decision.Deliver();
 
     private final int maxAttempts;
@@ -62,7 +56,7 @@ public final class RetryPolicy {
     }
 
     /**
-     * How long to wait before attempt {@code attempt + 1}, given the attempt that just failed.
+     * How long to wait after a failed attempt.
      *
      * @param attempt the 1-based number of the attempt that failed
      */
@@ -100,7 +94,6 @@ public final class RetryPolicy {
      * What to do about an attempt that came back with a status.
      *
      * @param attempt the 1-based number of the attempt that just finished
-     * @param statusCode the status it came back with
      * @param retryAfterHeader the {@code Retry-After} header as received, or null when absent
      */
     public Decision decide(int attempt, int statusCode, @Nullable String retryAfterHeader) {
@@ -112,16 +105,14 @@ public final class RetryPolicy {
             return new Decision.GiveUp(retryAfter);
         }
         if (retryAfter != null && retryAfter.compareTo(maxBackoff) > 0) {
-            // Waiting it out holds the send open for as long as the server asked; retrying sooner
-            // earns another 429. Stop, and hand the caller the delay the server named.
+            // Not waited out: the caller gets the delay the server named.
             return new Decision.GiveUp(retryAfter);
         }
         return new Decision.Retry(retryAfter != null ? retryAfter : backoff(attempt));
     }
 
     /**
-     * What to do about an attempt whose request never produced a response. Treated like a 5xx: a
-     * failed connection may well succeed on a repeat.
+     * What to do about an attempt that got no response; treated like a 5xx.
      *
      * @param attempt the 1-based number of the attempt that just failed
      */
@@ -129,24 +120,19 @@ public final class RetryPolicy {
         return attempt < maxAttempts ? new Decision.Retry(backoff(attempt)) : new Decision.GiveUp(null);
     }
 
-    /** What a finished attempt means. Returned by {@link #decide}; there is no fourth option. */
+    /** What a finished attempt means. */
     public sealed interface Decision {
 
         /** The response is final and successful. */
         record Deliver() implements Decision {}
 
-        /**
-         * Try again, once this long has passed.
-         *
-         * @param delay how long to wait before the next attempt; may be zero
-         */
+        /** Try again after {@code delay}, which may be zero. */
         record Retry(Duration delay) implements Decision {}
 
         /**
          * Stop, and fail the send.
          *
-         * @param retryAfter how long the server asked to be left alone, or null; carried past the
-         *     end of retrying because a caller that means to try again later needs it
+         * @param retryAfter how long the server asked to wait, or null
          */
         record GiveUp(@Nullable Duration retryAfter) implements Decision {}
     }

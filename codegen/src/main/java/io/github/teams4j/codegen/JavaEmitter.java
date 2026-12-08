@@ -23,20 +23,7 @@ import com.palantir.javapoet.ParameterizedTypeName;
 import com.palantir.javapoet.TypeName;
 import com.palantir.javapoet.TypeSpec;
 
-/**
- * Emits Java sources from an {@link Ir.Model}.
- *
- * <p>Output shape:
- *
- * <ul>
- *   <li>a union becomes a {@code sealed interface} carrying Jackson's polymorphic annotations
- *   <li>a concrete type becomes a {@code record} with a nested fluent {@code Builder}
- *   <li>an enum becomes a Java enum whose constants carry their wire value
- * </ul>
- *
- * <p>Everything lands in one package, and not by style: outside a named module the JLS requires a
- * sealed type's permitted subclasses to share its package.
- */
+/** Emits Java sources into one package: outside a named module, sealed permits must share it. */
 final class JavaEmitter {
 
     private static final java.util.regex.Pattern VERSION = java.util.regex.Pattern.compile("\\d+(\\.\\d+){0,2}");
@@ -46,11 +33,7 @@ final class JavaEmitter {
     private static final ClassName JSON_TYPE_INFO = ClassName.get(JACKSON_ANN, "JsonTypeInfo");
     private static final ClassName JSON_SUB_TYPES = ClassName.get(JACKSON_ANN, "JsonSubTypes");
     private static final ClassName JSON_TYPE_NAME = ClassName.get(JACKSON_ANN, "JsonTypeName");
-    /**
-     * The open-value type, part of the model rather than of a JSON library. {@code JsonNode} would
-     * be a record component type, not an annotation, so it would put {@code jackson-databind} in
-     * every consumer's public signature — including one binding the model with something else.
-     */
+    /** Not {@code JsonNode}: that would put jackson-databind in the model's public signatures. */
     private static final ClassName CARD_VALUE = ClassName.get("io.github.teams4j.cards", "CardValue");
 
     private static final ClassName LIST = ClassName.get(List.class);
@@ -60,15 +43,7 @@ final class JavaEmitter {
     private static final String JSPECIFY_ANN = "org.jspecify.annotations";
     private static final ClassName NULLABLE = ClassName.get(JSPECIFY_ANN, "Nullable");
 
-    /**
-     * Every record component is @Nullable, the ones the schema marks required included.
-     *
-     * <p>A direct consequence of parsing being permissive (see the canonical constructor below):
-     * the official samples contain cards the schema calls invalid which Teams renders anyway, so a
-     * required component really can come back null. JSpecify cannot say "required when authoring,
-     * optional when parsing", and marking those 35 non-null would be a claim the reading path does
-     * not honour. The builder enforces the requirement instead.
-     */
+    /** Every component is @Nullable, required ones included: parsing is permissive, the builder enforces. */
     private static final AnnotationSpec NULLABLE_ANN =
             AnnotationSpec.builder(NULLABLE).build();
 
@@ -76,13 +51,11 @@ final class JavaEmitter {
     private final String packageName;
     private final String schemaVersion;
 
-    /** Schema name to emitted Java type, used to resolve {@link Ir.Ref.Named}. */
     private final Map<String, ClassName> bySchemaName = new LinkedHashMap<>();
 
     /** Schema name to the marker interfaces that type implements. */
     private final Map<String, List<ClassName>> markersOf = new LinkedHashMap<>();
 
-    /** Union schema name to the markers narrowing it, which take its place in {@code permits}. */
     private final Map<String, List<Ir.Marker>> markersByUnion = new LinkedHashMap<>();
 
     JavaEmitter(Ir.Model model, String packageName, String schemaVersion) {
@@ -127,10 +100,7 @@ final class JavaEmitter {
         return count;
     }
 
-    /**
-     * JavaPoet models a compilation unit around a type, and package-info.java has none, so this one
-     * file is written by hand. It carries @NullMarked for the whole generated package.
-     */
+    /** Written by hand: JavaPoet cannot model a compilation unit without a type. */
     private void writePackageInfo(Path outputDir) throws IOException {
         Path file = outputDir.resolve(packageName.replace('.', '/')).resolve("package-info.java");
         Files.createDirectories(file.getParent());
@@ -165,18 +135,13 @@ final class JavaEmitter {
                 .writeTo(outputDir);
     }
 
-    /**
-     * A plain sealed interface with no Jackson annotations: the marker never appears on the wire,
-     * it only narrows what an API is allowed to accept. Being sealed also makes it usable in an
-     * exhaustive switch, which is why it is not a bare {@code interface}.
-     */
+    /** No Jackson annotations: a marker never appears on the wire. */
     private TypeSpec emitMarker(Ir.Marker marker) {
         TypeSpec.Builder b = TypeSpec.interfaceBuilder(marker.javaName())
                 .addModifiers(Modifier.PUBLIC, Modifier.SEALED)
                 .addSuperinterface(bySchemaName.get(marker.extendsUnion()));
         if (marker.description() != null) {
-            // Unlike a schema description, this text is written by us in overrides.json, so its
-            // HTML is intentional and must not be escaped. Only JavaPoet's own $ needs guarding.
+            // Our own text from overrides.json: its HTML is intentional, so only $ is escaped.
             b.addJavadoc("$L\n", marker.description().replace("$", "$$"));
         }
         marker.members().forEach(m -> b.addPermittedSubclass(bySchemaName.get(m)));
@@ -188,17 +153,12 @@ final class JavaEmitter {
                 .addModifiers(Modifier.PUBLIC, Modifier.SEALED)
                 .addJavadoc(javadoc(union.description(), null, null));
 
-        // A member declared as "a string or this object" arrives with no type id in shorthand
-        // form, so defaultImpl points at it and its @JsonCreator takes the bare string. Only a
-        // union with exactly one such member resolves unambiguously; elsewhere a missing type id
-        // stays an error.
+        // defaultImpl only when exactly one member takes the bare-string form; else a missing type id stays an error.
         List<Ir.Type> shorthandMembers = union.members().stream()
                 .map(this::typeOf)
                 .filter(m -> m != null && m.stringShorthand() != null)
                 .toList();
-        // EXISTING_PROPERTY rather than PROPERTY: each implementation carries its own "type"
-        // component, so Jackson must not write a second. visible=true hands the type id to that
-        // component, which is what makes the discriminator round-trip exactly.
+        // EXISTING_PROPERTY: each record carries its own "type" component, so Jackson must not write a second.
         AnnotationSpec.Builder typeInfo = AnnotationSpec.builder(JSON_TYPE_INFO)
                 .addMember("use", "$T.Id.NAME", JSON_TYPE_INFO)
                 .addMember("include", "$T.As.EXISTING_PROPERTY", JSON_TYPE_INFO)
@@ -212,8 +172,7 @@ final class JavaEmitter {
         }
         b.addAnnotation(typeInfo.build());
 
-        // Jackson still dispatches over every concrete member; only the permits clause changes,
-        // because a member reaching this union through a marker must not also be permitted here.
+        // A member reaching this union through a marker must not also be permitted here.
         List<Ir.Marker> markers = markersByUnion.getOrDefault(union.schemaName(), List.of());
         markers.forEach(m -> b.addPermittedSubclass(ClassName.get(packageName, m.javaName())));
 
@@ -236,27 +195,13 @@ final class JavaEmitter {
         return b.addAnnotation(subTypes.build()).build();
     }
 
-    /**
-     * Accessors for the properties every member of the union has, with the same type.
-     *
-     * <p>A record already has the accessor, so declaring it on the interface costs no
-     * implementation -- it only makes reachable without a cast what took naming all sixteen
-     * implementations. {@code CardElement.fallback()} forced it: {@code TeamsProfileValidator} has
-     * to descend into a fallback, and an {@code instanceof} chain over every element is not
-     * something to keep correct as the schema grows.
-     *
-     * <p>Derived rather than configured, because it is a fact and not a decision: the property is
-     * on every member or it is not. Sameness is judged on the resolved type, which keeps
-     * {@code CardItem} out -- its members' {@code fallback} is an element fallback for some and an
-     * action fallback for others, so no single accessor is honest.
-     */
+    /** Accessors for the properties every member has with the same resolved type. */
     private List<MethodSpec> sharedAccessors(Ir.Union union) {
         List<Ir.Type> members = union.members().stream()
                 .map(this::typeOf)
                 .filter(Objects::nonNull)
                 .toList();
         if (members.size() < 2) {
-            // One member shares everything with itself, which says nothing worth generating.
             return List.of();
         }
 
@@ -357,14 +302,7 @@ final class JavaEmitter {
         return b.addType(emitBuilder(type, self)).build();
     }
 
-    /**
-     * The canonical constructor, which is the path Jackson reads through.
-     *
-     * <p>Collections are copied so the record is genuinely immutable, but required fields are
-     * deliberately NOT enforced: the official samples contain cards the schema calls invalid
-     * which Teams renders anyway, and refusing to parse one would be a real defect. The builder
-     * enforces the requirement on the authoring path instead.
-     */
+    /** Jackson's read path: copies collections, deliberately does not enforce required fields. */
     private MethodSpec canonicalConstructor(Ir.Type type) {
         MethodSpec.Builder ctor = MethodSpec.compactConstructorBuilder().addModifiers(Modifier.PUBLIC);
         for (Ir.Prop p : type.props()) {
@@ -376,8 +314,7 @@ final class JavaEmitter {
                     .build());
         }
         if (type.discriminator() != null && hasProp(type, "type")) {
-            // A wrong discriminator is rejected, but null is allowed, so parsing a card that
-            // omitted it stays lossless.
+            // Null is allowed, so a card that omitted the discriminator round-trips.
             ctor.addCode(CodeBlock.of("if (type != null && !TYPE.equals(type)) {\n"
                     + "    throw new IllegalArgumentException(\"type must be \" + TYPE"
                     + " + \" but was \" + type);\n"
@@ -389,12 +326,7 @@ final class JavaEmitter {
         return ctor.build();
     }
 
-    /**
-     * The discriminator, as an ordinary component rather than a constant accessor. That is what
-     * makes it round-trip exactly: a card that omitted {@code "type"} -- as every Fact and
-     * Input.Choice in the samples does -- stays without it, because NON_NULL drops a null
-     * component.
-     */
+    /** An ordinary component, not a constant, so an omitted {@code "type"} round-trips as omitted. */
     private void addDiscriminator(TypeSpec.Builder b, Ir.Type type) {
         if (type.discriminator() == null) {
             return;
@@ -408,12 +340,7 @@ final class JavaEmitter {
                         .build());
     }
 
-    /**
-     * A union member inherits the union's type info, so Jackson demanded "type" even where a
-     * property names the member itself -- ColumnSet.columns, ImageSet.images, Refresh.action --
-     * and the schema does not require it there. Defaulting to the member reads those as the schema
-     * does; through the union, a missing type is still refused.
-     */
+    /** Defaults to the member itself, so a property typed as this member reads without {@code "type"}. */
     private void addOwnTypeInfo(TypeSpec.Builder b, Ir.Type type, ClassName self) {
         if (type.unions().isEmpty() || type.discriminator() == null || !hasProp(type, "type")) {
             return;
@@ -427,12 +354,7 @@ final class JavaEmitter {
                 .build());
     }
 
-    /**
-     * Accepts the schema's bare-string shorthand for a type that is declared "a string or this
-     * object". Reading is therefore lossless for both wire forms; writing always emits the object
-     * form, which is semantically identical. A union member's object form carries its discriminator:
-     * written without "type" it is invalid, and kotlinx drops it on the next read.
-     */
+    /** Accepts the schema's bare-string shorthand; writing always emits the object form. */
     private MethodSpec emitStringShorthandCreator(Ir.Type type, ClassName self) {
         String prop = type.stringShorthand();
         Ir.Prop target = type.props().stream()
@@ -457,8 +379,7 @@ final class JavaEmitter {
         return MethodSpec.methodBuilder("fromShorthand")
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                 .returns(self)
-                // Explicitly delegating: Jackson 3 reads the parameter name and would otherwise
-                // take this for a one-property creator.
+                // Explicit: Jackson 3 would otherwise take this for a one-property creator.
                 .addAnnotation(AnnotationSpec.builder(ClassName.get(JACKSON_ANN, "JsonCreator"))
                         .addMember("mode", "$T.Mode.DELEGATING", ClassName.get(JACKSON_ANN, "JsonCreator"))
                         .build())
@@ -472,10 +393,6 @@ final class JavaEmitter {
                 .build();
     }
 
-    /**
-     * A fluent builder. Records with fifteen-plus optional components cannot be constructed by hand
-     * through the canonical constructor, so the builder is not a convenience but the usable surface.
-     */
     private TypeSpec emitBuilder(Ir.Type type, ClassName self) {
         ClassName builder = self.nestedClass("Builder");
         TypeSpec.Builder b = TypeSpec.classBuilder("Builder")
@@ -489,14 +406,11 @@ final class JavaEmitter {
         return b.build();
     }
 
-    /** One property: the field, its setter, and a varargs adder where the property is a list. */
     private void addSetter(TypeSpec.Builder b, Ir.Type type, Ir.Prop p, ClassName self, ClassName builder) {
         TypeName fieldType = typeOf(p.type());
         FieldSpec.Builder field =
                 FieldSpec.builder(fieldType, p.javaName(), Modifier.PRIVATE).addAnnotation(NULLABLE_ANN);
         if (p.jsonName().equals("type") && type.authorsDiscriminator()) {
-            // Filled in when authoring, so a built card dispatches. Parsing is untouched: the
-            // component keeps whatever the card carried, including nothing. See Ir.Type.
             field.initializer("$T.TYPE", self);
         }
         b.addField(field.build());
@@ -511,7 +425,6 @@ final class JavaEmitter {
                 .addStatement("return this")
                 .build());
 
-        // Varargs adder for list components, so a caller never has to build a List first.
         if (p.type() instanceof Ir.Ref.ListOf list) {
             TypeName element = typeOf(list.element());
             b.addMethod(MethodSpec.methodBuilder(adderName(p.javaName()))
@@ -534,7 +447,6 @@ final class JavaEmitter {
         }
     }
 
-    /** {@code build()}, which is where the schema's required properties are enforced. */
     private MethodSpec buildMethod(Ir.Type type, ClassName self) {
         CodeBlock args = CodeBlock.join(
                 type.props().stream().map(p -> CodeBlock.of("$L", p.javaName())).toList(), ", ");
@@ -545,7 +457,7 @@ final class JavaEmitter {
                         "Builds the {@link $T}.\n\n@throws NullPointerException if a property the "
                                 + "schema requires was not set\n",
                         self);
-        // Authoring is validated even though parsing is not; see canonicalConstructor.
+        // Authoring is validated even though parsing is not.
         for (Ir.Prop p : type.props()) {
             if (p.required()) {
                 build.addStatement("$T.requireNonNull($L, $S)", OBJECTS, p.javaName(), p.jsonName() + " is required");
@@ -581,8 +493,7 @@ final class JavaEmitter {
                     case STRING -> ClassName.get(String.class);
                     case BOOLEAN -> ClassName.get(Boolean.class);
                     case INTEGER -> ClassName.get(Integer.class);
-                    // Number, not Double: the schema's "number" covers both 3 and 3.5, and binding to
-                    // Double would re-serialise 3 as 3.0 and break the round-trip tests.
+                    // Number, not Double: Double would re-serialise 3 as 3.0.
                     case NUMBER -> ClassName.get(Number.class);
                 };
             case Ir.Ref.Named named -> bySchemaName.get(named.schemaName());
@@ -592,7 +503,6 @@ final class JavaEmitter {
             case Ir.Ref.MapOf map ->
                 ParameterizedTypeName.get(
                         MAP, ClassName.get(String.class), typeOf(map.value()).box());
-            // Lossless catch-all for the places the schema leaves genuinely open.
             case Ir.Ref.Opaque ignored -> CARD_VALUE;
         };
     }

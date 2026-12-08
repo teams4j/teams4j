@@ -9,10 +9,7 @@ import com.fasterxml.jackson.databind.ObjectWriter;
 import io.github.teams4j.cards.AdaptiveCard;
 import io.github.teams4j.cards.CardWriter;
 
-/**
- * The Jackson binding's {@link CardWriter}. Registered with {@link java.util.ServiceLoader}, so
- * {@link CardWriter#discover()} finds it; construct one directly to use a mapper of your own.
- */
+/** The Jackson binding's {@link CardWriter}, registered with {@link java.util.ServiceLoader}. */
 public final class JacksonCardWriter implements CardWriter {
 
     private final ObjectWriter writer;
@@ -27,11 +24,7 @@ public final class JacksonCardWriter implements CardWriter {
         this.writer = Objects.requireNonNull(mapper, "mapper").writer();
     }
 
-    /**
-     * Above the default, so a classpath carrying both bindings takes this one: Jackson is Spring
-     * Boot's preferred mapper and the envelope's byte-for-byte tests are written against its
-     * output. A consumer who means the other one says so.
-     */
+    /** Above the default, so a classpath carrying both bindings takes this one. */
     @Override
     public int priority() {
         return 6;

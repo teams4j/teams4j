@@ -1,12 +1,6 @@
 package io.github.teams4j.webhook;
 
-/**
- * The serialised message is larger than a webhook accepts, and was not sent.
- *
- * <p>Checked before the request because the server has no answer to give: an oversized payload is
- * answered {@code 202 Accepted} and then dropped, with nothing on the wire to distinguish that from
- * delivery. This exception is the only signal a caller gets.
- */
+/** The serialised message is larger than a webhook accepts, and was not sent. */
 public final class PayloadTooLargeException extends WebhookException {
 
     private static final long serialVersionUID = 1L;
@@ -25,7 +19,6 @@ public final class PayloadTooLargeException extends WebhookException {
         return sizeBytes;
     }
 
-    /** The limit that was exceeded. */
     public int limitBytes() {
         return limitBytes;
     }

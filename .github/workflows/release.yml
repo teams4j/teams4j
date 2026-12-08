@@ -1,7 +1,5 @@
 name: Release
 
-# A release is a pushed tag (RELEASING.md). Run by hand, the same jobs rehearse one: the tag is made
-# in the runner only, and the run ends as a deployment to Drop in the Portal.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
@@ -19,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Holds no secret: what it builds is what the provenance describes and what the last job signs.
+  # Must hold no secret.
   build:
     name: build
     runs-on: ubuntu-latest
@@ -34,11 +32,10 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The version is derived from the nearest release tag; a shallow clone has none.
+          # The version comes from the nearest tag.
           fetch-depth: 0
           persist-credentials: false
 
-      # A rehearsal's tag exists in this runner only; the version is derived from it.
       - name: Tag the rehearsal
         if: inputs.version != ''
         env:
@@ -54,7 +51,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # No cache: a release is built from the tag and nothing else.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-disabled: true
@@ -72,7 +68,6 @@ jobs:
       - name: Build and stage
         run: ./gradlew build publishAllPublicationsToStagingRepository --no-build-cache --stacktrace
 
-      # The subjects of the provenance: every staged artifact, and the archive of them all.
       - name: Archive and hash
         id: subjects
         env:
@@ -97,8 +92,6 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
-  # SLSA Build Level 3: the provenance is written and signed outside the build, by a workflow the
-  # build cannot alter. It watches the build job, which is why the last job is not in its way.
   provenance:
     name: provenance
     needs: build
@@ -111,11 +104,10 @@ jobs:
       watch-jobs: build
       collect-artifacts: false
       base64-subjects: ${{ needs.build.outputs.hashes }}
-      # A released attester, verified against its own provenance; the default builds its main branch.
       build-from-source: false
       version: v0.1.2
 
-  # The only job with secrets, behind the release environment's approval. It builds nothing.
+  # The only job with secrets; it builds nothing.
   publish:
     name: sign and upload
     needs: [build, provenance]
@@ -133,11 +125,10 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The version is derived from the nearest release tag; a shallow clone has none.
+          # The version comes from the nearest tag.
           fetch-depth: 0
           persist-credentials: false
 
-      # A rehearsal's tag exists in this runner only; the version is derived from it.
       - name: Tag the rehearsal
         if: inputs.version != ''
         env:
@@ -153,7 +144,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # No cache: a release is built from the tag and nothing else.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-disabled: true
@@ -187,14 +177,12 @@ jobs:
           sign "build/teams4j-$VERSION.zip"
           rm -rf "$GNUPGHOME" files.txt
 
-      # Stage UPLOAD: the deployment waits in the Portal as VALIDATED for a human to Publish or Drop.
       - name: Upload to the Central Portal
         env:
           JRELEASER_MAVENCENTRAL_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_USERNAME }}
           JRELEASER_MAVENCENTRAL_TOKEN: ${{ secrets.JRELEASER_MAVENCENTRAL_TOKEN }}
         run: ./gradlew jreleaserDeploy
 
-      # Gradle reports "Unexpected error"; the Portal's answer is in JReleaser's trace.
       - name: Show the JReleaser trace
         if: failure()
         run: tail -n 80 build/jreleaser/trace.log || true

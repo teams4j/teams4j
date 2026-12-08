@@ -3,24 +3,10 @@ package io.github.teams4j.cards;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/**
- * A size the schema writes as {@code anyOf: [string, number]}, because both forms carry meaning:
- *
- * <ul>
- *   <li>{@code Column.width} and {@code TableColumnDefinition.width} — a number is a relative weight
- *       within the column group, a string is {@code "auto"}, {@code "stretch"} or {@code "50px"}
- *   <li>{@code labelWidth} on the input types — a number is a percentage, a string a pixel value
- * </ul>
- *
- * <p>Collapsing them into a string would make {@code 2} and {@code "2"} indistinguishable, and they
- * are not the same card. Keeping them apart is what lets a parsed card be written back unchanged.
- */
+/** A size that is either a number or a string; {@code 2} and {@code "2"} are distinct. */
 public sealed interface Dimension {
 
-    /**
-     * The numeric form: a relative weight for a column width, a percentage for a label width.
-     * {@link BigDecimal} so {@code 2} does not come back as {@code 2.0}.
-     */
+    /** The numeric form: a relative weight for a column width, a percentage for a label width. */
     record Numeric(BigDecimal value) implements Dimension {
         public Numeric {
             Objects.requireNonNull(value, "value");

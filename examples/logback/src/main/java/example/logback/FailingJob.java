@@ -4,17 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
-/**
- * An error in the log becomes a card in the channel, with no teams4j code in the application.
- *
- * <pre>
- *   export TEAMS_WEBHOOK_URL='https://...'
- *   ./gradlew :logback:run
- * </pre>
- *
- * <p>One card arrives: the three failures share a message template, so the second and third are
- * repeats of the first and stay quiet for the suppression window.
- */
 public final class FailingJob {
 
     private static final Logger log = LoggerFactory.getLogger(FailingJob.class);

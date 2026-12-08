@@ -28,7 +28,7 @@ public final class JacksonJsonCodec implements JsonCodec {
         this.reader = mapper.readerFor(CardValue.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     }
 
-    /** Same as {@link JacksonCardWriter#priority()}: one binding, one preference. */
+    /** Must match {@link JacksonCardWriter#priority()}. */
     @Override
     public int priority() {
         return 6;

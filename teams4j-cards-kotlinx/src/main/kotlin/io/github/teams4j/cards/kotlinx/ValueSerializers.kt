@@ -18,21 +18,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import java.math.BigDecimal
 
-/*
- * The model types whose JSON shape no annotation and no generated mapping can describe: an open
- * value, a size that is a number or a string, and a fallback that is a replacement or the word
- * "drop".
- *
- * These are the same five the Jackson binding writes by hand, for the same reason. Which of two
- * shapes is in front of you is a question about the token, and a generator has nothing to say
- * about it.
- *
- * A block comment rather than KDoc: it describes the file, and a KDoc attached to no declaration
- * documents nothing.
- */
-
-// JsonPrimitive(Number) is written through a Double: -2.50 came out as -2.5 and 1e3 as 1000.0.
-// The unquoted literal writes the BigDecimal's own text, which is what Jackson writes.
+// Not JsonPrimitive(Number): that goes through a Double and turns -2.50 into -2.5.
 @OptIn(ExperimentalSerializationApi::class)
 private fun number(value: BigDecimal): JsonElement = JsonUnquotedLiteral(value.toString())
 
@@ -94,12 +80,6 @@ public object DimensionSerializer : CardSerializer<Dimension>("Dimension") {
     }
 }
 
-/**
- * The three fallback positions.
- *
- * Each is a replacement or the shared [FallbackDrop.DROP]; only what may stand in differs, so the
- * work is written once and bound to the three content serializers.
- */
 private class FallbackSerializer<T : Any, C : Any>(
     name: String,
     private val content: () -> CardSerializer<C>,

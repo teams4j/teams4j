@@ -3,7 +3,7 @@ package io.github.teams4j.http.internal;
 import java.time.Duration;
 import java.util.Objects;
 
-/** Range checks for configured durations, so a typo fails at build time rather than as an overflow later. */
+/** Range checks for configured durations. */
 public final class Durations {
 
     /** The longest timeout or backoff accepted. */

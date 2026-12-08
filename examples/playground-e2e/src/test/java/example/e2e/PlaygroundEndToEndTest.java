@@ -35,15 +35,6 @@ import example.bot.EchoBotApplication;
 import io.github.teams4j.cards.CardValue;
 import io.github.teams4j.cards.JsonCodec;
 
-/**
- * The Spring echo bot and a real Agents Playground, both on this machine, talking over HTTP with no
- * browser in between. The Playground is driven through the routes its UI uses, and what it recorded
- * of the exchange ({@code --enable-events-recording}) is the evidence.
- *
- * <p>Three round trips, in order: a message earns a card, the card's button earns a reply, and the
- * install event earns the welcome. Each assertion reads the Playground's recording, so a green run
- * means the Connector calls the bot made were accepted, not merely sent.
- */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PlaygroundEndToEndTest {
@@ -76,8 +67,7 @@ class PlaygroundEndToEndTest {
         recording = work.resolve("events.log");
         playgroundLog = work.resolve("playground.out");
 
-        // As arguments, not builder properties: the example's application.yml binds the app id to an
-        // empty variable, and only the command line outranks it.
+        // As arguments: application.yml binds the app id to an empty variable only the command line outranks.
         bot = new SpringApplicationBuilder(EchoBotApplication.class)
                 .run(
                         "--server.port=0",
@@ -100,7 +90,7 @@ class PlaygroundEndToEndTest {
         command.environment().put("TEAMSAPPTESTER_BROWSER", "none");
         command.environment().put("M365_AGENTS_PLAYGROUND_RECORDING_FILE", recording.toString());
         command.environment().put("M365_AGENTS_PLAYGROUND_LOGFILE", work.resolve("playground.log").toString());
-        playground = command.start(); // no npx: an IOException here, and that is the answer
+        playground = command.start();
 
         // It falls back to a random port when asked for a busy one, so read the one it took.
         Pattern listening = Pattern.compile("Listening on (\\d+)");
@@ -191,9 +181,6 @@ class PlaygroundEndToEndTest {
                 .endsWith("/conversations/" + personalChat + "/activities");
     }
 
-    // ---- the recording ---------------------------------------------------------------------
-
-    /** Entries are JSON documents separated by {@code ---} lines. */
     private List<CardValue> recorded() {
         String text = readOrEmpty(recording);
         List<CardValue> entries = new ArrayList<>();
@@ -212,7 +199,6 @@ class PlaygroundEndToEndTest {
                 .reduce((first, second) -> second));
     }
 
-    /** The id of the last activity of that type the Playground delivered to the bot. */
     private String lastInbound(String type) {
         return recorded().stream()
                 .filter(e -> Objects.requireNonNull(str(e, "direction")).startsWith("Microsoft 365 Agents Playground"))
@@ -230,8 +216,6 @@ class PlaygroundEndToEndTest {
         return ((CardValue.Num) Objects.requireNonNull(at(entry, "response", "statusCode"))).value().intValue();
     }
 
-    // ---- HTTP ---------------------------------------------------------------------------------
-
     private HttpResponse<String> get(String path) throws Exception {
         return http.send(
                 HttpRequest.newBuilder(URI.create(playgroundUrl + path)).timeout(Duration.ofSeconds(10)).build(),
@@ -248,8 +232,6 @@ class PlaygroundEndToEndTest {
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         assertThat(response.statusCode()).as("POST %s -> %s", path, response.body()).isEqualTo(200);
     }
-
-    // ---- small helpers -----------------------------------------------------------------------
 
     interface Probe<T> {
         Optional<T> attempt() throws Exception;

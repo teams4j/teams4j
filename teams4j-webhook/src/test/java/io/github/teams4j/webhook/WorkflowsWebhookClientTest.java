@@ -37,13 +37,6 @@ import io.github.teams4j.teams.profile.Severity;
 import io.github.teams4j.teams.profile.TeamsLimits;
 import io.github.teams4j.teams.profile.ValidationMode;
 
-/**
- * Covers the send path against a stubbed webhook.
- *
- * <p>Time is faked throughout: the limiter reads {@code nanoTime} from a counter the test advances,
- * jitter is pinned, and sleeping records the delay instead of performing it. Actually waiting out
- * four-per-second pacing and exponential backoff would take minutes and still be flaky.
- */
 class WorkflowsWebhookClientTest {
 
     private static final String PATH = "/workflows/abc/triggers/manual/paths/invoke";
@@ -63,10 +56,6 @@ class WorkflowsWebhookClientTest {
         server.stop();
     }
 
-    /**
-     * A client pointed at the stub, which listens on plain http as a real webhook never does.
-     * {@link WebhookUrl#mustBeHttps()} covers the check {@code allowPlainHttp} lifts.
-     */
     private WorkflowsWebhookClient.Builder stubbed() {
         return WorkflowsWebhookClient.builder(URI.create(server.baseUrl() + PATH))
                 .allowPlainHttp()
@@ -161,7 +150,6 @@ class WorkflowsWebhookClientTest {
     @Nested
     class Validation {
 
-        /** A submit nested in a ShowCard is out of reach of the type system. */
         @Test
         void aNestedSubmitIsRefusedBeforeSending() {
             AdaptiveCard card = Cards.card()
@@ -281,7 +269,6 @@ class WorkflowsWebhookClientTest {
             assertThat(stubbed().build().send(card()).attempts()).isEqualTo(2);
         }
 
-        /** The POST may have landed; repeating it could post the card twice. */
         @Test
         void aTimedOutRequestIsNotRetried() {
             AtomicLong calls = new AtomicLong();
@@ -367,10 +354,6 @@ class WorkflowsWebhookClientTest {
             assertThat(slept).containsExactly(Duration.ofSeconds(2));
         }
 
-        /**
-         * Waiting out a long Retry-After would pin the caller's thread for as long as the server
-         * asked, so the client hands the delay back instead.
-         */
         @Test
         void oneLongerThanMaxBackoffEndsTheRetryingRatherThanBlocking() {
             server.stubFor(post(urlEqualTo(PATH))
@@ -397,7 +380,6 @@ class WorkflowsWebhookClientTest {
                     .hasMessageContaining("https");
         }
 
-        /** The escape hatch behind {@code teams4j.webhook.allow-plain-http}, for a local stub. */
         @Test
         void isPlainHttpOnlyWhenAllowPlainHttpSaysSo() {
             WorkflowsWebhookClient built = WorkflowsWebhookClient.builder(URI.create("http://localhost:8080/hook"))
@@ -408,7 +390,6 @@ class WorkflowsWebhookClientTest {
             assertThat(built.url().getScheme()).isEqualTo("http");
         }
 
-        /** Retired connector URLs are accepted but warned about; failing hard would be worse. */
         @Test
         void aRetiredConnectorUrlStillBuildsAClient() {
             WorkflowsWebhookClient built =
@@ -423,7 +404,6 @@ class WorkflowsWebhookClientTest {
         }
     }
 
-    /** The URL is the credential: a malformed one must not come back in a message. */
     @Nested
     class TransportFailures {
 
@@ -550,7 +530,6 @@ class WorkflowsWebhookClientTest {
                 .isNotNull();
     }
 
-    /** The remote end chooses the body, and a logging backend may keep the exception. */
     @Test
     void aLongErrorBodyIsCutAndKeptOnOneLine() {
         server.stubFor(
@@ -563,7 +542,6 @@ class WorkflowsWebhookClientTest {
         assertThat(thrown.body()).hasSize(4096);
     }
 
-    /** A webhook answers in a line or two: more than 64 KiB is refused as it arrives, not buffered. */
     @Test
     void aResponseBodyOverTheLimitFailsTheSend() {
         server.stubFor(
@@ -575,10 +553,6 @@ class WorkflowsWebhookClientTest {
         server.verify(1, postRequestedFor(urlEqualTo(PATH)));
     }
 
-    /**
-     * The binding is the consumer's choice, and naming one at the call site has to beat whatever
-     * the classpath offers — that is the escape hatch for an application carrying two of them.
-     */
     @Test
     void takesTheBindingNamedOnTheBuilderOverTheOneOnTheClasspath() {
         String json = stubbed()

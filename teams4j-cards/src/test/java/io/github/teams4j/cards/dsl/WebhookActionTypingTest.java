@@ -19,18 +19,9 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Proves the compile-time claim: putting an {@code Action.Submit} on a webhook-bound card does not
- * compile.
- *
- * <p>Code that does not compile cannot sit in the test source set, so the compiler is invoked on a
- * snippet and its verdict is the assertion. Without this the one thing this library offers that no
- * official SDK does would be documented but unverified.
- */
 class WebhookActionTypingTest {
 
-    // Extracted rather than inlined at the one call site: it is a whole compilation unit,
-    // and inlining it would bury the snippet under test in the middle of it.
+    // A constant, not inlined: inlining would bury the snippet under test.
     @SuppressWarnings("InlineFormatString")
     private static final String HEADER = """
             import io.github.teams4j.cards.AdaptiveCard;
@@ -68,7 +59,6 @@ class WebhookActionTypingTest {
         assertThat(String.join("\n", errors)).contains("ActionSubmit");
     }
 
-    /** The same submit is fine on a card that is not webhook-bound, which is the control. */
     @Test
     void aGeneralCardAcceptsActionSubmit(@TempDir Path out) throws IOException {
         List<String> errors = compile(out, """
@@ -80,7 +70,6 @@ class WebhookActionTypingTest {
         assertThat(errors).isEmpty();
     }
 
-    /** Returns the compiler's error messages; empty means the snippet compiled. */
     private static List<String> compile(Path outputDir, String expression) throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         assertThat(compiler).as("a JDK, not a JRE, is needed to run this test").isNotNull();

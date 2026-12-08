@@ -4,11 +4,7 @@ import java.time.Duration;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * The webhook answered with a status that is not 2xx, and the client stopped trying: either
- * retrying cannot fix it (a 4xx other than 429 — wrong URL, revoked, malformed payload) or the
- * attempts ran out.
- */
+/** The webhook answered with a status that is not 2xx, and the client stopped trying. */
 public final class WebhookResponseException extends WebhookException {
 
     private static final long serialVersionUID = 1L;
@@ -24,13 +20,11 @@ public final class WebhookResponseException extends WebhookException {
     WebhookResponseException(int statusCode, String body, int attempts, @Nullable Duration retryAfter) {
         super(describe(statusCode, attempts, retryAfter) + (body.isBlank() ? "" : ": " + excerpt(body)));
         this.statusCode = statusCode;
-        // A prefix: the remote end chooses the length, and a logging backend may keep the exception.
         this.body = body.length() > MAX_BODY_CHARS ? body.substring(0, MAX_BODY_CHARS) : body;
         this.attempts = attempts;
         this.retryAfter = retryAfter;
     }
 
-    /** The start of the body on one line: it ends up in logs. */
     private static String excerpt(String body) {
         StringBuilder out = new StringBuilder();
         body.codePoints().limit(MAX_EXCERPT_CHARS).forEach(c -> {
@@ -54,7 +48,7 @@ public final class WebhookResponseException extends WebhookException {
         return statusCode;
     }
 
-    /** The response body, which a Workflows webhook usually leaves empty, cut at 4096 characters -- never null. */
+    /** The response body, cut at 4096 characters; never null. */
     public String body() {
         return body;
     }

@@ -17,10 +17,6 @@ import io.github.teams4j.logging.internal.AlertCard;
 import io.github.teams4j.logging.internal.AlertCardWriter;
 import io.github.teams4j.logging.internal.StackTraces;
 
-/**
- * A log line is whatever the application, or its user, put in it. The appenders write the card's
- * JSON by hand, so for any event it must stay the JSON the Jackson binding writes.
- */
 class AlertCardFuzzTest {
 
     private static final ObjectMapper MAPPER = CardJson.mapper();

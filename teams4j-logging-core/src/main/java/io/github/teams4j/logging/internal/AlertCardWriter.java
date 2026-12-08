@@ -13,10 +13,7 @@ import io.github.teams4j.cards.FactSet;
 import io.github.teams4j.cards.TextBlock;
 import io.github.teams4j.webhook.internal.EnvelopeWriter;
 
-/**
- * Writes the cards {@link AlertCard} builds, and nothing else, so an appender needs no JSON
- * binding. A test holds the output equal to the Jackson binding's, {@code msteams} aside.
- */
+/** Writes only the cards {@link AlertCard} builds, so an appender needs no JSON binding. */
 public final class AlertCardWriter implements CardWriter {
 
     @Override
@@ -43,8 +40,7 @@ public final class AlertCardWriter implements CardWriter {
                         "not an alert card: " + element.getClass().getSimpleName());
             }
         }
-        // Teams' own property, outside the schema and so outside the model: the card takes the
-        // message's whole width, or a stack frame wraps three times.
+        // Teams' own property, outside the schema: full width, or a stack frame wraps.
         return out.append("],\"msteams\":{\"width\":\"Full\"}}").toString();
     }
 
@@ -83,7 +79,6 @@ public final class AlertCardWriter implements CardWriter {
         }
     }
 
-    /** The schema spells its constants in lower camel case: {@code EXTRA_LARGE} is {@code extraLarge}. */
     private static void constant(StringBuilder out, String name, @Nullable Enum<?> value) {
         if (value == null) {
             return;

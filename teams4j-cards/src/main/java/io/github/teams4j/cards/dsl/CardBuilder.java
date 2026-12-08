@@ -12,28 +12,15 @@ import io.github.teams4j.cards.TextBlock;
 import io.github.teams4j.cards.WebhookAction;
 
 /**
- * Builds an {@link AdaptiveCard}. Obtained from {@link Cards#card()} or
- * {@link Cards#webhookCard()}.
+ * Builds an {@link AdaptiveCard}. Obtained from {@link Cards#card()} or {@link Cards#webhookCard()}.
  *
- * <p>{@code A} is a phantom type parameter: nothing of that type is stored, it only narrows what
- * {@link #action} and {@link #actions} accept. {@link Cards#card()} binds it to {@link CardAction}
- * and allows everything; {@link Cards#webhookCard()} binds it to {@link WebhookAction}, making an
- * {@code Action.Submit} a compile error. The shorthands below are the four actions
- * valid either way; a submit has no shorthand, so it goes through {@link #action} where the type
- * parameter rejects it.
- *
- * <p><b>The guarantee is one level deep.</b> An action nested in {@code Action.ShowCard} or a
- * container's {@code selectAction} sits in the model, not a signature, so no type can constrain it.
- * {@code TeamsProfileValidator} checks the full tree at runtime, and the webhook client runs it.
- *
- * <p>Not thread-safe. {@link #build()} may be called more than once.
+ * <p>{@code A} narrows what {@link #action} and {@link #actions} accept ({@link WebhookAction} rejects
+ * {@code Action.Submit}), one level deep only: nested actions are not checked. Not thread-safe.
+ * {@link #build()} may be called more than once.
  */
 public final class CardBuilder<A extends CardAction> {
 
-    /**
-     * The schema version stamped on a card unless {@link #version} says otherwise. Teams renders up
-     * to 1.6, but 1.5 is the highest every current Teams surface handles without falling back.
-     */
+    /** The schema version stamped on a card unless {@link #version} says otherwise. */
     public static final String DEFAULT_VERSION = "1.5";
 
     private final Elements body = new Elements();
@@ -132,19 +119,14 @@ public final class CardBuilder<A extends CardAction> {
     /** Adds actions. The type parameter decides which actions are allowed here. */
     @SafeVarargs
     public final CardBuilder<A> actions(A... values) {
-        // Not List.of(values): passing a non-reifiable A[] to another varargs method re-raises
-        // the heap-pollution warning this method has already vouched for.
+        // Not List.of(values): that re-raises the heap-pollution warning.
         for (A value : values) {
             actions.add(value);
         }
         return this;
     }
 
-    /**
-     * Runs a callback against the generated builder just before the card is built, for the
-     * card-level properties the DSL does not surface ({@code speak}, {@code rtl},
-     * {@code backgroundImage}, {@code refresh}).
-     */
+    /** Runs a callback against the generated builder just before the card is built. */
     public CardBuilder<A> customize(Consumer<AdaptiveCard.Builder> customizer) {
         customizers.add(customizer);
         return this;

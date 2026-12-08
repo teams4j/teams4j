@@ -1,9 +1,7 @@
 package io.github.teams4j.cards;
 
 /**
- * The {@code "drop"} fallback: remove this rather than substituting anything. One value shared by
- * every fallback position, because the schema's {@code FallbackOption} is the single string
- * {@code "drop"} — matched case-insensitively, as everywhere else in the schema.
+ * The {@code "drop"} fallback, shared by every fallback position.
  *
  * @see ElementFallback
  * @see ActionFallback

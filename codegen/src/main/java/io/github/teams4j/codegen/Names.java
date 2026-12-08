@@ -3,21 +3,13 @@ package io.github.teams4j.codegen;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Schema name to Java name rules.
- *
- * <p>One rule: <b>follow the schema name mechanically.</b> {@code Action.OpenUrl} becomes
- * {@code ActionOpenUrl}. Prettier names ({@code OpenUrl}, {@code TextInput}) are avoided because a
- * generated model has to be greppable straight from a card's {@code "type"} value to the Java type.
- * Readable names are the DSL layer's job (P3-1).
- */
+/** Schema name to Java name, mechanically, so a card's {@code "type"} greps straight to its Java type. */
 final class Names {
 
     private Names() {}
 
     static final String ROOT_PACKAGE = "io.github.teams4j.cards";
 
-    /** Java keywords, which cannot be used as record component names. */
     private static final Set<String> RESERVED = Set.of(
             "abstract",
             "assert",
@@ -81,18 +73,12 @@ final class Names {
         return sb.toString();
     }
 
-    /**
-     * Fallback name for a union whose Java name is not pinned in {@code overrides.unionNames}, for
-     * example {@code ImplementationsOf.Element} to {@code Element}.
-     */
+    /** Fallback union name: {@code ImplementationsOf.Element} to {@code Element}. */
     static String unionFallbackName(String schemaName) {
         return typeName(schemaName.substring(schemaName.indexOf('.') + 1));
     }
 
-    /**
-     * Normalises a property name. Some declared names embed a {@code ?} — {@code Container."rtl?"}
-     * — which is the documentation tooling marking it optional; the real JSON key is {@code rtl}.
-     */
+    /** Strips the {@code ?} some declared names embed ({@code "rtl?"}); the real JSON key has none. */
     static String normalizeJsonName(String raw) {
         String s = raw;
         while (s.endsWith("?") || s.endsWith("*")) {

@@ -14,12 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.teams4j.bot.ActivityEndpoint;
 import io.github.teams4j.bot.ActivityHandler;
 
-/**
- * The messaging endpoint: {@code POST teams4j.bot.path}, header and body handed to
- * {@link ActivityEndpoint}, its answer written back. Registered by the auto-configuration when the
- * application has Spring MVC and an {@link ActivityHandler} bean; a controller of the application's
- * own is these few lines again.
- */
+/** The messaging endpoint: {@code POST teams4j.bot.path}, delegating to {@link ActivityEndpoint}. */
 @RestController
 public class TeamsBotController {
 

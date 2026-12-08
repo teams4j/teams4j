@@ -25,10 +25,8 @@ import io.github.teams4j.logging.TeamsAlertDispatcher;
  * </appender>
  * }</pre>
  *
- * <p>Sends {@code ERROR} and above unless {@code threshold} says otherwise. {@code append} only
- * queues: a thread of the appender's own does the sending, repeats of an event are suppressed for
- * {@code suppressWindow}, and a full queue drops events and reports how many on the next card.
- * {@code stop} waits up to {@code shutdownTimeout} for the queue to drain.
+ * <p>Sends {@code ERROR} and above by default. {@code append} only queues: a thread of the appender's
+ * own sends, repeats are suppressed, and a full queue drops events.
  */
 public class TeamsAppender extends UnsynchronizedAppenderBase<ILoggingEvent> {
 

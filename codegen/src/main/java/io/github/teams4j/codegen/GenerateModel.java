@@ -7,13 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
-/**
- * Entry point for {@code ./gradlew generateModel}.
- *
- * <p>Arguments: schema file, overrides file, Java output directory, Kotlin DSL output directory,
- * kotlinx binding output directory, schema version. Every output directory is wiped first, so a
- * type removed from the schema disappears rather than lingering as a stale file that compiles.
- */
+/** Entry point for {@code ./gradlew generateModel}; wipes every output directory first. */
 public final class GenerateModel {
 
     public static void main(String[] args) throws IOException {
@@ -35,8 +29,6 @@ public final class GenerateModel {
 
         List<String> stale = overrides.staleEntries(reader.allDefinitionNames());
         if (!stale.isEmpty()) {
-            // Overrides that name something absent from the schema are almost always a rename that
-            // silently stopped applying, so fail rather than generate quietly wrong output.
             throw new IllegalStateException("overrides refer to definitions absent from the schema: " + stale);
         }
 
@@ -44,7 +36,6 @@ public final class GenerateModel {
         Files.createDirectories(outputDir);
         int files = new JavaEmitter(model, Names.ROOT_PACKAGE, schemaVersion).writeTo(outputDir);
 
-        // The Kotlin DSL comes off the same IR, which is the reason the IR exists.
         deleteGenerated(kotlinOutputDir, ".kt");
         int kotlinFiles = new KotlinEmitter(model, Names.ROOT_PACKAGE, Names.ROOT_PACKAGE + ".kotlin", schemaVersion)
                 .writeTo(kotlinOutputDir);
@@ -57,8 +48,6 @@ public final class GenerateModel {
                 model.enums().size(),
                 model.types().size(),
                 model.markers().size());
-        // A third emitter off the same IR. That this costs one class rather than a rewrite is the
-        // whole return on keeping the IR free of any JSON library.
         deleteGenerated(kotlinxOutputDir, ".kt");
         new KotlinxEmitter(schemaVersion, Names.ROOT_PACKAGE).emit(model, kotlinxOutputDir);
 

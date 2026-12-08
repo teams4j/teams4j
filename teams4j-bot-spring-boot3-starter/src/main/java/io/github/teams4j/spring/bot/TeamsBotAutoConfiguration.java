@@ -26,40 +26,17 @@ import io.github.teams4j.cards.JsonCodec;
 import io.github.teams4j.http.HttpTransport;
 
 /**
- * Registers a bot from {@code teams4j.bot.*}: the credentials, the token verifier, the receiver,
- * the Connector client, and -- in a Spring MVC application that declares an {@link ActivityHandler}
- * bean -- the messaging endpoint itself.
+ * Registers a bot from {@code teams4j.bot.*}: credentials, token verifier, receiver, Connector client and,
+ * with Spring MVC and an {@link ActivityHandler} bean, the messaging endpoint.
  *
- * <pre>{@code
- * teams4j:
- *   bot:
- *     app-id: ${TEAMS_BOT_APP_ID}
- *     app-secret: ${TEAMS_BOT_APP_SECRET}
- *     tenant-id: ${TEAMS_BOT_TENANT_ID:}   # single-tenant registrations only
- * }</pre>
- *
- * <p>Nothing is created until {@code teams4j.bot.app-id} is set; blank counts as unset. Every bean
- * gives way to one of the application's own through {@code @ConditionalOnMissingBean}, and an
- * {@link HttpTransport} bean, when there is one, carries every teams4j client's HTTP.
- *
- * <p>An app id without a secret fails startup, except under {@code teams4j.bot.allow-anonymous},
- * the local-emulator mode: then there are no {@link BotCredentials}, the verifier lets a request
- * without a token through, and the Connector client sends none.
- *
- * <p>The endpoint is a {@code @RestController} on {@code teams4j.bot.path}, {@code /api/messages}
- * by default. It appears only when the application has Spring MVC and an {@code ActivityHandler}
- * bean, which is where the application's logic goes; without a handler the beans are there for a
- * controller of the application's own, built on {@link ActivityEndpoint}.
- *
- * <p>The Jackson binding is registered as in the webhook starter (Jackson 3 over 2); a
- * {@code CardWriter} or {@code JsonCodec} bean of the application's own wins.
+ * <p>Nothing is created until {@code teams4j.bot.app-id} is set; every bean backs off to the application's own.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(TeamsBotProperties.class)
 @Conditional(OnBotAppIdCondition.class)
 public class TeamsBotAutoConfiguration {
 
-    /** The Jackson 3 binding, by class name so the Jackson types load only when present. */
+    /** By class name so the Jackson types load only when present. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = JACKSON3)
     static class Jackson3BindingConfiguration {
@@ -77,7 +54,6 @@ public class TeamsBotAutoConfiguration {
         }
     }
 
-    /** The Jackson 2 binding, when Jackson 3's is absent. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = JACKSON2)
     @ConditionalOnMissingClass(JACKSON3)
@@ -99,7 +75,6 @@ public class TeamsBotAutoConfiguration {
     static final String JACKSON3 = "io.github.teams4j.cards.jackson3.JacksonCardWriter";
     static final String JACKSON2 = "io.github.teams4j.cards.jackson2.JacksonCardWriter";
 
-    /** The credentials, once there is a secret to mint tokens from. */
     @Configuration(proxyBeanMethods = false)
     @Conditional(OnBotAppSecretCondition.class)
     static class CredentialsConfiguration {
@@ -107,8 +82,7 @@ public class TeamsBotAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         BotCredentials botCredentials(TeamsBotProperties properties) {
-            // Non-null because of the conditions; checked so that removing one fails here with a
-            // sentence rather than at the first request.
+            // Non-null by the conditions; checked so removing one fails here.
             String appId = Objects.requireNonNull(properties.getAppId(), "teams4j.bot.app-id");
             String secret = Objects.requireNonNull(properties.getAppSecret(), "teams4j.bot.app-secret");
             String tenant = properties.getTenantId();
@@ -138,10 +112,7 @@ public class TeamsBotAutoConfiguration {
         return builder.build();
     }
 
-    /**
-     * Refuses anonymous inbound next to a client that sends a token, whichever beans supply either: a
-     * request without a token would get a reply carrying the bot's real one.
-     */
+    /** Refuses anonymous inbound next to a client that sends a token: the reply would carry the bot's real one. */
     @Bean
     static SmartInitializingSingleton teams4jBotAnonymousGuard(
             ObjectProvider<BotTokenVerifier> verifiers,
@@ -184,7 +155,6 @@ public class TeamsBotAutoConfiguration {
         if (chosen != null) {
             builder = ConnectorClient.builder(chosen);
         } else if (properties.isAllowAnonymous()) {
-            // No secret and a local emulator: the client sends no token.
             builder = ConnectorClient.builder(Objects.requireNonNull(properties.getAppId(), "teams4j.bot.app-id"))
                     .tokenProvider(TokenProvider.none());
         } else {
@@ -211,10 +181,7 @@ public class TeamsBotAutoConfiguration {
         return chosen == null ? new ActivityEndpoint(receiver) : new ActivityEndpoint(receiver, chosen);
     }
 
-    /**
-     * The endpoint, for a Spring MVC application with a handler. Conditional on the class by name so
-     * that spring-web stays a compile-only dependency of the starter.
-     */
+    /** Conditional on the class by name so spring-web stays compile-only. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.web.servlet.DispatcherServlet")
     @ConditionalOnBean(ActivityHandler.class)

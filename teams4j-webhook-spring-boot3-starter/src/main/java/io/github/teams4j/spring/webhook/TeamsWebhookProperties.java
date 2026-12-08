@@ -10,20 +10,12 @@ import io.github.teams4j.teams.profile.ValidationMode;
 import io.github.teams4j.webhook.RateLimitMode;
 import io.github.teams4j.webhook.WorkflowsWebhookClient;
 
-/**
- * Configuration for the auto-configured {@link WorkflowsWebhookClient}, bound from
- * {@code teams4j.webhook.*}.
- *
- * <p>Defaults mirror {@link WorkflowsWebhookClient.Builder} so the two cannot drift apart.
- */
+/** Properties of the auto-configured {@link WorkflowsWebhookClient}, bound from {@code teams4j.webhook.*}. */
 @ConfigurationProperties(prefix = "teams4j.webhook")
 public class TeamsWebhookProperties {
 
-    /**
-     * Webhook URL, created from a Teams channel's Workflows menu. No client is created without it.
-     * It carries its own signature, so treat it as a secret and inject it rather than committing it.
-     * Text, not a {@code URI}: Spring quotes a value it cannot convert in its failure report.
-     */
+    // String, not URI: Spring prints a value it cannot convert, and the URL is a secret.
+    /** Webhook URL from a Teams channel's Workflows menu; a secret. No client is created without it. */
     private @Nullable String url;
 
     /** What to do with the findings of the Teams profile validator before sending. */
@@ -50,14 +42,7 @@ public class TeamsWebhookProperties {
     /** Connection timeout. */
     private Duration connectTimeout = Duration.ofSeconds(10);
 
-    /**
-     * Lets {@link #url} be plain http, which is otherwise rejected at startup.
-     *
-     * <p><strong>For development and testing only</strong>, where the URL points at a stub rather
-     * than at Teams. A real webhook URL carries its signature in the query string, so posting one
-     * over http hands anything on the path the ability to write into the channel. Turning this on
-     * logs a warning whenever the URL is in fact not https.
-     */
+    /** Allows a plain http {@link #url}. For development and testing only. */
     private boolean allowPlainHttp;
 
     public @Nullable String getUrl() {

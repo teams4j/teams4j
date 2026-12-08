@@ -11,30 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Emits the Kotlin type-safe DSL from the same {@link Ir.Model} the Java model comes from.
- *
- * <p>What the IR was for: a second emitter over one parse, so the DSL cannot drift.
- * Nothing here re-reads the schema.
- *
- * <p>Shape, per type:
- *
- * <ul>
- *   <li>{@code TextBlockDsl} — a {@code @CardDsl} class with a nullable {@code var} per property,
- *       plus a nested block function for every property whose type is itself part of the model
- *   <li>{@code CardElementScope} — a collector for a list-valued property, with one factory
- *       function per member of the union, so {@code body { textBlock { … } }} type-checks
- *   <li>{@code build()} delegates to the generated Java builder, which keeps required-property
- *       checking in one place
- *   <li>a positional overload next to every block function, {@code fact("Service", "api")}, for
- *       the properties in {@link Ir.Type#positionalProps()}
- *   <li>a type with exactly one list-valued property, {@code Container.items}, extends that list's
- *       scope, so {@code container { textBlock("…") }} needs no {@code items { }} in between
- * </ul>
- *
- * <p>This one writes strings rather than going through a source-model library: the output has one
- * shape and a fixed import set, which is all such a library would be buying.
- */
+/** Emits the Kotlin type-safe DSL from the same {@link Ir.Model} as the Java model. */
 final class KotlinEmitter {
 
     private static final String INDENT = "    ";
@@ -44,7 +21,6 @@ final class KotlinEmitter {
     private final String dslPackage;
     private final String schemaVersion;
 
-    /** Schema name to Java type name, for every generated type, enum, union and marker. */
     private final Map<String, String> javaNames = new LinkedHashMap<>();
 
     private final Map<String, Ir.Type> typesBySchemaName = new LinkedHashMap<>();
@@ -53,7 +29,6 @@ final class KotlinEmitter {
     /** Java name to the member types it permits, for unions and markers alike. */
     private final Map<String, List<String>> membersOf = new LinkedHashMap<>();
 
-    /** Union Java name to the markers narrowing it, which get a scope of their own. */
     private final Map<String, List<Ir.Marker>> markersByUnion = new LinkedHashMap<>();
 
     KotlinEmitter(Ir.Model model, String modelPackage, String dslPackage, String schemaVersion) {
@@ -82,11 +57,7 @@ final class KotlinEmitter {
         });
     }
 
-    /**
-     * Writes every file and returns the count. Kotlin does not require a file to sit under its
-     * package directory, but a sources jar with every entry at the root is wrong for consumers and
-     * for the IDE, so the path is created regardless.
-     */
+    /** Writes every file and returns the count. */
     int writeTo(Path outputDir) throws IOException {
         Path packageDir = outputDir.resolve(dslPackage.replace('.', '/'));
         Files.createDirectories(packageDir);
@@ -102,10 +73,7 @@ final class KotlinEmitter {
         return count;
     }
 
-    /**
-     * Every model type that appears as the element of a list-valued property, and so needs a
-     * collector. Derived rather than listed, so a new list in the schema brings its scope along.
-     */
+    /** Every model type that is the element of a list-valued property, and so needs a collector. */
     private Set<String> scopeTargets() {
         Set<String> targets = new LinkedHashSet<>();
         for (Ir.Type type : model.types()) {
@@ -165,8 +133,7 @@ final class KotlinEmitter {
     private void property(StringBuilder out, Ir.Type type, Ir.Prop prop) {
         String name = propertyName(prop);
         kdoc(out, INDENT, wireNote(prop), prop.description());
-        // A card's version defaults to what the Java CardBuilder stamps, so a nested `card { }`
-        // behind Action.ShowCard emits the same JSON as Java's showCard without the author setting it.
+        // Same default version as the Java CardBuilder, so a nested `card { }` matches Java's showCard.
         boolean cardVersion = "AdaptiveCard".equals(type.javaName()) && "version".equals(prop.jsonName());
         out.append(INDENT)
                 .append("public var ")
@@ -181,8 +148,7 @@ final class KotlinEmitter {
             String javaName = javaNames.get(element.schemaName());
             listBlock(out, name, name, javaName, javaName);
             for (Ir.Marker marker : markersByUnion.getOrDefault(javaName, List.of())) {
-                // A narrower collector alongside the general one: `webhookActions { }` accepts only
-                // what a Workflows webhook takes, which is the Kotlin side of the compile-time guarantee.
+                // A narrower collector that accepts only the marker's members.
                 listBlock(out, lowerCamel(marker.javaName()) + "s", name, marker.javaName(), javaName);
             }
         } else if (prop.type() instanceof Ir.Ref.Named named && typesBySchemaName.containsKey(named.schemaName())) {
@@ -212,10 +178,7 @@ final class KotlinEmitter {
         }
     }
 
-    /**
-     * The positional overload: the type's {@link Ir.Type#positionalProps()} as parameters, then an
-     * optional block. Resolves apart from the block-only function on the first parameter's type.
-     */
+    /** The positional overload: {@link Ir.Type#positionalProps()} as parameters, then an optional block. */
     private void positionalFunction(StringBuilder out, String functionName, Ir.Type target, String sink) {
         List<Ir.Prop> params = target.positionalProps().stream()
                 .map(json -> target.props().stream()
@@ -268,10 +231,7 @@ final class KotlinEmitter {
         out.append(INDENT).append("}\n");
     }
 
-    /**
-     * The one list-valued model property of a type, or null when it has none or several. A type
-     * with one such list extends the list's scope instead of exposing it behind a block.
-     */
+    /** The one list-valued model property of a type, or null when it has none or several. */
     private Ir.Prop flattenedList(Ir.Type type) {
         List<Ir.Prop> lists = properties(type).stream()
                 .filter(p -> elementJavaName(p) != null)
@@ -289,11 +249,7 @@ final class KotlinEmitter {
         return null;
     }
 
-    /**
-     * A block that fills a list-valued property through a scope. {@code assignedType} may be
-     * narrower than the property's own element type, which is how a marker gets its own collector
-     * while still writing to the same property.
-     */
+    /** {@code assignedType} may be narrower than the property's element type, as for a marker's collector. */
     private void listBlock(
             StringBuilder out, String functionName, String propertyName, String scopeType, String elementType) {
         out.append('\n');
@@ -388,11 +344,7 @@ final class KotlinEmitter {
                 .toList();
     }
 
-    /**
-     * The Kotlin name of a property. {@code $schema} is the one property whose Java name is not a
-     * usable Kotlin identifier without backticks, and backticking it in every reference would be
-     * worse than renaming it here.
-     */
+    /** Renames {@code $schema}, which is not a bare Kotlin identifier. */
     private static String propertyName(Ir.Prop prop) {
         return prop.javaName().startsWith("$") ? prop.javaName().substring(1) : prop.javaName();
     }
@@ -442,8 +394,6 @@ final class KotlinEmitter {
                 .append(" schema. DO NOT EDIT.\n");
         file.append("// Regenerate with: ./gradlew generateModel\n");
         file.append("package ").append(dslPackage).append("\n\n");
-        // The model package star-import covers CardValue and the other hand-written types the
-        // emitted DSL refers to. CardBuilder is the one thing outside the model: the card version default.
         file.append("import ").append(modelPackage).append(".*\n");
         if (body.contains("CardBuilder.")) {
             file.append("import ").append(modelPackage).append(".dsl.CardBuilder\n");
@@ -453,10 +403,7 @@ final class KotlinEmitter {
         Files.writeString(packageDir.resolve(name + ".kt"), file, StandardCharsets.UTF_8);
     }
 
-    /**
-     * A KDoc block. Schema descriptions are Markdown, which KDoc also is, so they pass through
-     * unchanged apart from a comment terminator, which would end the block early.
-     */
+    /** Descriptions pass through as Markdown, apart from a comment terminator. */
     private static void kdoc(StringBuilder out, String indent, String lead, String description) {
         if (lead == null && description == null) {
             return;

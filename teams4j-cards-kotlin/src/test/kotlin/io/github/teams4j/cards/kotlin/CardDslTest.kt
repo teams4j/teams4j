@@ -82,10 +82,6 @@ class CardDslTest {
         assertThat((container.items()!![0] as TextBlock).text()).isEqualTo("inside")
     }
 
-    /**
-     * The Kotlin half of the compile-time guarantee. `webhookActions` is generated from the WebhookAction marker,
-     * so the scope simply has no `actionSubmit` function to call.
-     */
     @Test
     fun `the webhook action scope offers only the actions a webhook accepts`() {
         val functions =
@@ -141,7 +137,6 @@ class CardDslTest {
         )
     }
 
-    /** The one default the positional form adds, and the same one the Java DSL's `text(...)` adds. */
     @Test
     fun `the positional text block wraps unless told otherwise`() {
         val wrapped = mapper.writeValueAsString(adaptiveCard { body { textBlock("hi") } })

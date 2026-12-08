@@ -12,23 +12,13 @@ import com.palantir.javapoet.ParameterSpec;
 import com.palantir.javapoet.TypeSpec;
 import org.junit.jupiter.api.Test;
 
-/**
- * Pins the JavaPoet capabilities the generator depends on.
- *
- * <p>The generated model requires sealed interfaces with {@code permits}, records, and Jackson's polymorphic
- * annotations. If any could not be emitted the whole approach would need rethinking, so a library
- * upgrade that breaks one should fail here first.
- */
+/** Pins the JavaPoet capabilities the generator depends on. */
 class JavaPoetCapabilityTest {
 
     private static final String PKG = "io.github.teams4j.cards";
     private static final ClassName JSON_TYPE_NAME = ClassName.get("com.fasterxml.jackson.annotation", "JsonTypeName");
     private static final ClassName JSON_PROPERTY = ClassName.get("com.fasterxml.jackson.annotation", "JsonProperty");
 
-    /**
-     * Union points become sealed interfaces. Because each generated type lands in its own file, the
-     * {@code permits} clause has to be explicit: it may only be omitted within one compilation unit.
-     */
     @Test
     void emitsSealedInterfaceWithExplicitPermitsClause() {
         TypeSpec cardElement = TypeSpec.interfaceBuilder("CardElement")
@@ -43,7 +33,6 @@ class JavaPoetCapabilityTest {
         assertThat(out).contains("permits TextBlock, Image");
     }
 
-    /** Concrete types become records, with the discriminator carried by {@code @JsonTypeName}. */
     @Test
     void emitsRecordImplementingSealedRoot() {
         MethodSpec components = MethodSpec.compactConstructorBuilder()

@@ -1,12 +1,10 @@
 plugins {
     id("teams4j.java-conventions")
-    // Not published: publish-conventions is deliberately not applied.
 }
 
 description = "Adaptive Cards JSON Schema -> Java (sealed interface + record) generator. Build tool, not published."
 
-// Not a published artifact, so there is no reason to hold to the Java 17 baseline. The generator
-// uses 21 features such as switch pattern matching; the sources it emits remain 17 compatible.
+// Unpublished build tool, so 21; the sources it emits stay 17 compatible.
 tasks.withType<JavaCompile>().configureEach {
     options.release.set(21)
 }
@@ -15,8 +13,6 @@ tasks.withType<JavaCompile>().configureEach {
 dependencies {
     implementation(platform(libs.jackson.bom))
     implementation(libs.jackson.databind)
-    // The Palantir fork, whose record, sealed and permits support is verified by
-    // JavaPoetCapabilityTest.
     implementation(libs.javapoet)
 
     testImplementation(platform(libs.junit.bom))
@@ -25,7 +21,6 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// Diagnostic: shows what the schema actually yields, so overrides are filled in from evidence.
 val schemaVersion = "1.6.0"
 val schemaFile = layout.projectDirectory.file("schemas/adaptive-card-$schemaVersion.json")
 val overridesFile = layout.projectDirectory.file("overrides.json")
@@ -44,10 +39,7 @@ tasks.register<JavaExec>("report") {
     )
 }
 
-// ---------------------------------------------------------------------------
-// Model generation. The output is committed, so this task is run by
-// hand and CI only verifies that re-running it produces no diff.
-// ---------------------------------------------------------------------------
+// Output is committed: CI only verifies that a re-run produces no diff.
 tasks.register<JavaExec>("generateModel") {
     group = "teams4j codegen"
     description = "Generates the model, the Kotlin DSL and the kotlinx binding from the vendored schema"

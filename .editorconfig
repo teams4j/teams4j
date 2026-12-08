@@ -1,6 +1,3 @@
-# Read by ktlint (through Spotless) and by most editors. The Java side's line length comes from
-# palantir-java-format, which is not configurable; this keeps Kotlin, detekt and any editor on the
-# same 120 so the three cannot disagree at the boundary.
 root = true
 
 [*]

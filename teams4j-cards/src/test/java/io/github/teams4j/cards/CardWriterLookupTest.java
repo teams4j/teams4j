@@ -15,12 +15,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Discovery, including both ways it fails.
- *
- * <p>Registrations are synthesised per test rather than taken from the classpath: this module has
- * no binding on it, and shipping two as real service files would leak them into every test here.
- */
 class CardWriterLookupTest {
 
     @TempDir
@@ -78,10 +72,6 @@ class CardWriterLookupTest {
                 .hasMessageContaining("cardWriter");
     }
 
-    /**
-     * Two bindings is not an error — a library that refused to start there would be unusable — so
-     * the order is declared rather than left to the classpath, as gRPC and the AWS SDK do.
-     */
     @Test
     void takesTheHigherPriorityBinding() {
         assertThat(CardWriterLookup.discover(loaderRegistering(First.class, Preferred.class)))
@@ -91,7 +81,6 @@ class CardWriterLookupTest {
                 .isInstanceOf(Preferred.class);
     }
 
-    /** Equal priority still has to be deterministic, or the wire format follows jar order. */
     @Test
     void breaksATieByNameRatherThanByLoadOrder() {
         assertThat(CardWriterLookup.discover(loaderRegistering(Second.class, AlsoDefault.class)))
@@ -100,7 +89,6 @@ class CardWriterLookupTest {
                 .isInstanceOf(AlsoDefault.class);
     }
 
-    /** A loader that answers the service lookup with exactly the given implementations. */
     private ClassLoader loaderRegistering(Class<?>... implementations) {
         String resource = "META-INF/services/" + CardWriter.class.getName();
         URL registration = write(String.join(

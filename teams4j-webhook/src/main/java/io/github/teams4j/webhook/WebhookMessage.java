@@ -11,25 +11,6 @@ import io.github.teams4j.cards.AdaptiveCard;
 /**
  * The envelope a Teams Workflows webhook expects around an Adaptive Card.
  *
- * <p>The card is never posted on its own; it goes inside an attachment list:
- *
- * <pre>{@code
- * {
- *   "type": "message",
- *   "attachments": [
- *     {
- *       "contentType": "application/vnd.microsoft.card.adaptive",
- *       "contentUrl": null,
- *       "content": { ... the card ... }
- *     }
- *   ]
- * }
- * }</pre>
- *
- * <p>{@link WorkflowsWebhookClient} wraps cards automatically; this is public for callers posting
- * through their own HTTP stack. {@code contentUrl} is written as an explicit null, matching
- * Microsoft's sample payload.
- *
  * @see <a href="https://learn.microsoft.com/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook">Create
  *     an Incoming Webhook</a>
  */
@@ -53,10 +34,9 @@ public record WebhookMessage(
         return new WebhookMessage(TYPE, List.of(new Attachment(ADAPTIVE_CARD_CONTENT_TYPE, null, card)));
     }
 
-    /** One attachment. Only Adaptive Card attachments are modelled. */
+    /** One attachment; only Adaptive Card attachments are modelled. */
     public record Attachment(
             @JsonProperty("contentType") String contentType,
-            // Always null, and always present: the documented envelope carries the key explicitly.
             @JsonProperty("contentUrl") @Nullable String contentUrl,
             @JsonProperty("content") AdaptiveCard content) {}
 }

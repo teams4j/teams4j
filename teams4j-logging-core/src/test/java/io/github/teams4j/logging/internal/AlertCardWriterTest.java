@@ -39,7 +39,6 @@ class AlertCardWriterTest {
                 Map.of("traceId", "abc", "empty", ""));
     }
 
-    /** The hand-written JSON is only safe while it means what a real binding writes. */
     @ParameterizedTest
     @EnumSource(LogAlert.Severity.class)
     void writesWhatTheJacksonBindingWrites(LogAlert.Severity severity) throws Exception {

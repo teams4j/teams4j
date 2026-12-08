@@ -19,7 +19,6 @@ import java.util.concurrent.TimeUnit;
 
 import org.jspecify.annotations.Nullable;
 
-/** {@link HttpTransport} over the JDK client. */
 final class JdkHttpTransport implements HttpTransport {
 
     private final HttpClient client;
@@ -47,9 +46,7 @@ final class JdkHttpTransport implements HttpTransport {
                     + request.uri().getHost() + ")"));
         }
         if ("http".equalsIgnoreCase(request.uri().getScheme())) {
-            // On plain HTTP the client would ask to upgrade to HTTP/2 (h2c), and a Node server -- the
-            // Agents Playground, most local stubs -- answers that by closing the socket. Over HTTPS the
-            // version is negotiated in the handshake and nothing changes.
+            // HTTP/1.1 on plain HTTP: Node servers close the socket on an h2c upgrade request.
             builder.version(HttpClient.Version.HTTP_1_1);
         }
         for (Map.Entry<String, String> header : request.headers().entrySet()) {
@@ -82,10 +79,8 @@ final class JdkHttpTransport implements HttpTransport {
                         response.statusCode(), response.headers().map(), response.body()));
             }
         });
-        // The request timeout covers the wait for the headers only; a body dripped slowly after them
-        // would hold the exchange, and its caller, without end.
+        // The request timeout covers the headers only; this bounds the body too.
         long deadline = deadlineMillis(request.timeout());
-        // orTimeout unschedules itself once the timer completes, so a finished exchange is not held.
         CompletableFuture<Void> timer = new CompletableFuture<Void>().orTimeout(deadline, TimeUnit.MILLISECONDS);
         timer.whenComplete((ignored, timedOut) -> {
             if (timedOut != null
@@ -94,7 +89,6 @@ final class JdkHttpTransport implements HttpTransport {
                 sent.cancel(true);
             }
         });
-        // A caller that cancels or completes the result ends the exchange with it.
         result.whenComplete((response, failure) -> {
             timer.complete(null);
             sent.cancel(true);
@@ -102,7 +96,6 @@ final class JdkHttpTransport implements HttpTransport {
         return result;
     }
 
-    /** Twice the timeout, saturating rather than overflowing. */
     static long deadlineMillis(Duration timeout) {
         try {
             return timeout.multipliedBy(2).toMillis();
@@ -111,12 +104,10 @@ final class JdkHttpTransport implements HttpTransport {
         }
     }
 
-    /** The body as UTF-8 text, refused -- and the exchange cancelled -- once it passes the limit. */
     private static final class Bounded implements HttpResponse.BodySubscriber<String> {
 
         private final long limit;
         private final CompletableFuture<String> result = new CompletableFuture<>();
-        // Bytes copied out as they come: holding the delivered buffers would cost a buffer per chunk.
         private byte[] body = new byte[8192];
         private int received;
         private Flow.@Nullable Subscription subscription;

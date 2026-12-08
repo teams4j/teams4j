@@ -10,10 +10,6 @@ import com.code_intelligence.jazzer.junit.FuzzTest;
 
 import io.github.teams4j.http.RetryPolicy;
 
-/**
- * The Retry-After header and status come from the server both clients send to. Whatever they say,
- * a decision comes back, and a wait is never negative nor past maxBackoff.
- */
 class RetryPolicyFuzzTest {
 
     private static final Duration MAX_BACKOFF = Duration.ofSeconds(30);

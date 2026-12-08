@@ -30,10 +30,6 @@ import io.github.teams4j.bot.InvokeResponse;
 import io.github.teams4j.bot.TestTokens;
 import io.github.teams4j.http.HttpTransport;
 
-/**
- * The endpoint through Spring MVC, with real tokens: the verifier fetches its keys through the
- * {@code HttpTransport} bean, which here is a table.
- */
 class TeamsBotEndpointTest {
 
     private static final String APP_ID = "app-id";
@@ -127,7 +123,6 @@ class TeamsBotEndpointTest {
         });
     }
 
-    /** MVC, a handler, and the key set served from a table through the transport bean. */
     @Configuration(proxyBeanMethods = false)
     @EnableWebMvc
     static class Application {
@@ -146,8 +141,7 @@ class TeamsBotEndpointTest {
 
         @Bean
         BotTokenVerifier botTokenVerifier(HttpTransport transport) {
-            // The metadata URL is not a property -- production has one value -- so a test that
-            // needs a stub declares the verifier bean, which the auto-configuration then backs off.
+            // The metadata URL is not a property, so the test declares its own verifier bean.
             return BotTokenVerifier.builder(APP_ID)
                     .transport(transport)
                     .issuer(TestTokens.ISSUER, URI.create("https://login.example/openid"))

@@ -11,12 +11,7 @@ import io.github.teams4j.cards.JsonCodec;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 import io.github.teams4j.cards.kotlinx.KotlinxJsonCodec;
 
-/**
- * Activities, token claims and key sets are read through whichever {@link JsonCodec} is on the
- * classpath, so text both accept must mean the same tree to both. Which malformed text each
- * refuses is its parser's business: kotlinx takes raw control characters in a string, Jackson
- * trailing tokens.
- */
+/** Which malformed text each codec refuses is its parser's business; text both accept must agree. */
 class JsonCodecAgreementFuzzTest {
 
     private static final JsonCodec JACKSON = new JacksonJsonCodec();
@@ -48,7 +43,6 @@ class JsonCodecAgreementFuzzTest {
         return codec instanceof JacksonJsonCodec ? "Jackson" : "kotlinx";
     }
 
-    /** The tree, or null for a refusal; the contract allows only {@link IllegalArgumentException}. */
     private static @Nullable CardValue read(JsonCodec codec, String text) {
         try {
             return codec.read(text);

@@ -12,11 +12,7 @@ import io.github.teams4j.bot.VerifiedToken
 import kotlinx.coroutines.future.await
 import java.net.URI
 
-/*
- * Suspending forms of the bot module's calls: the `...Async` future awaited, so the waiting happens
- * on a scheduler rather than in the calling thread. Named `...Await` for the reason
- * `WorkflowsWebhookClient.sendAwait` is: a member always wins resolution over an extension.
- */
+// Named `...Await` because a member always wins resolution over an extension.
 
 /** [ConnectorClient.sendActivity] from a coroutine. */
 public suspend fun ConnectorClient.sendActivityAwait(

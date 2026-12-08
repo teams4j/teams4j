@@ -1,8 +1,6 @@
 name: Dependency graph submit
 
-# Submits the graph a pull request generated. Runs in the default branch's context and checks out
-# nothing: the pull request's code never runs with this token. Same-repository runs only: a fork
-# edits the producer's own guard.
+# Must check out nothing: the pull request's code never runs with this token.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] only downloads the uploaded graph; no checkout, no build
     workflows: [Dependency submission]
@@ -27,8 +25,6 @@ jobs:
         with:
           egress-policy: audit
 
-      # The graph was written by the pull request's build, and is submitted as it is: it may only
-      # describe that pull request, never another ref such as main.
       - name: Check the graph names the pull request
         env:
           GH_TOKEN: ${{ github.token }}

@@ -9,10 +9,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.Column;
 import io.github.teams4j.cards.Dimension;
 
-/**
- * Collects the columns of a {@code ColumnSet}.
- * Obtained from {@link Elements#columns}; not constructed directly.
- */
+/** Collects the columns of a {@code ColumnSet}. Obtained from {@link Elements#columns}. */
 public final class Columns {
 
     private final List<Column> columns = new ArrayList<>();
@@ -24,10 +21,7 @@ public final class Columns {
         return add(build(items, null));
     }
 
-    /**
-     * A column with an explicit width: {@code "auto"}, {@code "stretch"}, a pixel value such as
-     * {@code "50px"}, or a percentage such as {@code "40%"}.
-     */
+    /** A column with an explicit width: {@code "auto"}, {@code "stretch"}, {@code "50px"} or {@code "40%"}. */
     public Columns column(String width, Consumer<Elements> items) {
         return add(build(items, Dimension.of(width)));
     }

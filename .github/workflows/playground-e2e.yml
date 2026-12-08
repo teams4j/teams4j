@@ -1,10 +1,5 @@
 name: Agents Playground e2e
 
-# The Spring bot example against a real Microsoft 365 Agents Playground, headless
-# (examples/playground-e2e). The Playground's routes are undocumented and the package is fetched
-# from npm, so this stays out of the PR path: once a week, and on demand. A failure after a
-# Playground release is something to read about before it is something to fix.
-
 on:
   schedule:
     - cron: '0 7 * * 1'
@@ -31,7 +26,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The version is derived from the nearest release tag; a shallow clone has none.
           fetch-depth: 0
           persist-credentials: false
 
@@ -46,7 +40,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          # This job runs an npm tree resolved at run time: it must not write the cache other jobs restore.
+          # Runs an npm tree resolved at run time: must not write the cache other jobs restore.
           cache-read-only: true
 
       - name: Publish the artifacts the examples resolve

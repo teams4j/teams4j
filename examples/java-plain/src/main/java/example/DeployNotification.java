@@ -10,17 +10,6 @@ import io.github.teams4j.webhook.WebhookException;
 import io.github.teams4j.webhook.WebhookResponse;
 import io.github.teams4j.webhook.WorkflowsWebhookClient;
 
-/**
- * A deploy-failure notification with no framework at all.
- *
- * <pre>
- *   export TEAMS_WEBHOOK_URL='https://...'
- *   ./gradlew :java-plain:run
- * </pre>
- *
- * <p>Two dependencies, and one of them is only there to choose a JSON binding. HTTP is the JDK's
- * {@code HttpClient} and logging is {@code System.Logger}, so nothing else comes along.
- */
 public final class DeployNotification {
 
     public static void main(String[] args) {
@@ -31,8 +20,6 @@ public final class DeployNotification {
             System.exit(2);
         }
 
-        // Share one client. The rate limiter lives on the instance, so a client per call paces
-        // nothing.
         WorkflowsWebhookClient teams = WorkflowsWebhookClient.create(url);
 
         try {
@@ -47,8 +34,6 @@ public final class DeployNotification {
 
             System.out.println("HTTP " + response.statusCode() + " in " + response.attempts() + " attempt(s)");
         } catch (WebhookException e) {
-            // A notification is a side errand. Letting this escape would replace the failure you
-            // were reporting with a failure to report it.
             System.err.println("could not notify Teams: " + e.getMessage());
         }
     }

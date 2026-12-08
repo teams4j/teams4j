@@ -1,7 +1,4 @@
-/**
- * Types in this package are null-marked: every type use is non-null unless it carries
- * {@link org.jspecify.annotations.Nullable}.
- */
+/** Spring Boot auto-configuration for teams4j bots. */
 @NullMarked
 package io.github.teams4j.spring.bot;
 

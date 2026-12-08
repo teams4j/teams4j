@@ -40,19 +40,6 @@ import io.github.teams4j.http.HttpExchange;
 import io.github.teams4j.http.HttpTransport;
 import io.github.teams4j.teams.profile.TeamsLimits;
 
-/**
- * Covers {@code sendAsync}, and above all covers it <em>against</em> {@code send}.
- *
- * <p>The tests that matter are in {@link SameDecisions}: each runs one scenario down both paths and
- * asserts the same outcome, attempt count, waits and requests on the wire. They guard against
- * java-slack-sdk <a href="https://github.com/slackapi/java-slack-sdk/issues/1273">#1273</a>, where
- * the two paths implemented rate limiting separately and the asynchronous one grew a throttling bug
- * the blocking one did not have. Sharing {@code RetryPolicy.decide} is what makes them agree.
- *
- * <p>Time is faked as in {@link WorkflowsWebhookClientTest}. Because the asynchronous seam completes
- * immediately the driver runs on whichever thread finished the last stage; the recorded lists are
- * read only after the send completes, which happens-after every write to them.
- */
 class WorkflowsWebhookClientAsyncTest {
 
     private static final String PATH = "/workflows/abc/triggers/manual/paths/invoke";
@@ -74,7 +61,6 @@ class WorkflowsWebhookClientAsyncTest {
         return Cards.webhookCard().text("Deploy failed").build();
     }
 
-    /** A client on the stub whose waiting, in both forms, is recorded rather than performed. */
     private WorkflowsWebhookClient.Builder recording(AtomicLong nanos, List<Duration> waits) {
         return WorkflowsWebhookClient.builder(URI.create(server.baseUrl() + PATH))
                 .allowPlainHttp()
@@ -91,7 +77,6 @@ class WorkflowsWebhookClientAsyncTest {
                 });
     }
 
-    /** An already-elapsed wait, so the driver runs to completion on the calling thread. */
     private static CompletableFuture<Void> completed() {
         CompletableFuture<Void> done = new CompletableFuture<>();
         done.complete(null);
@@ -102,7 +87,6 @@ class WorkflowsWebhookClientAsyncTest {
         return recording(new AtomicLong(), new ArrayList<>());
     }
 
-    /** The cause a failed send completed with, with the {@code join()} wrapper taken off. */
     private static Throwable failureOf(CompletableFuture<?> future) {
         Throwable thrown = catchThrowable(future::join);
         assertThat(thrown).as("the send should have failed").isInstanceOf(CompletionException.class);
@@ -181,10 +165,6 @@ class WorkflowsWebhookClientAsyncTest {
                         matchingJsonPath("$.attachments[0].content.actions[0].type", equalTo("Action.OpenUrl"))));
     }
 
-    /**
-     * Everything after the null check completes the future instead of being thrown, so a caller
-     * that handles the future needs no {@code try} around the call as well.
-     */
     @Nested
     class FailuresArriveThroughTheFuture {
 
@@ -213,7 +193,6 @@ class WorkflowsWebhookClientAsyncTest {
             server.verify(0, postRequestedFor(urlEqualTo(PATH)));
         }
 
-        /** A null argument is a bug at the call site, not an outcome, so it is the one exception. */
         @Test
         @SuppressWarnings("NullAway") // Deliberately breaks the non-null contract, which is the case under test.
         void aNullCardStillThrowsWhereItIsPassed() {
@@ -246,7 +225,6 @@ class WorkflowsWebhookClientAsyncTest {
         server.verify(1, postRequestedFor(urlEqualTo(PATH)));
     }
 
-    /** One client, one limiter. The javadoc says the two forms pace against each other. */
     @Test
     void aBlockingSendAndAnAsynchronousOneArePacedAgainstEachOther() {
         server.stubFor(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(200)));
@@ -261,10 +239,6 @@ class WorkflowsWebhookClientAsyncTest {
                 .containsExactly(Duration.ofMillis(250));
     }
 
-    /**
-     * The loop is bounded by {@code maxAttempts}, which is the thing #1273 got wrong: its
-     * asynchronous path re-queued a throttled request without counting it.
-     */
     @Test
     void aLongRetryChainStillEndsAtMaxAttempts() {
         server.stubFor(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(503)));
@@ -277,11 +251,6 @@ class WorkflowsWebhookClientAsyncTest {
         server.verify(50, postRequestedFor(urlEqualTo(PATH)));
     }
 
-    /**
-     * Each test runs one scenario down both paths and asserts the results are identical, then says
-     * what that shared result is. A divergence fails the first assertion; a change of mind about
-     * the rule itself fails the ones after it.
-     */
     @Nested
     class SameDecisions {
 
@@ -354,11 +323,6 @@ class WorkflowsWebhookClientAsyncTest {
             assertThat(agreed.requests()).isEqualTo(1);
         }
 
-        /**
-         * Both paths run the limiter before the retry as well as before the first attempt, so a
-         * retry cannot jump the queue. Here the backoff is shorter than the 250ms the limiter wants,
-         * and the difference is waited out on top of it.
-         */
         @Test
         void theLimiterIsConsultedBeforeARetryToo() {
             Outcome agreed =
@@ -371,11 +335,6 @@ class WorkflowsWebhookClientAsyncTest {
                     .containsExactly(Duration.ofMillis(10), Duration.ofMillis(240));
         }
 
-        /**
-         * The two waits are not added together, though: a backoff that has already outlasted the
-         * limiter's interval leaves it with nothing to ask for. Both paths get this the same way,
-         * because both ask the same limiter after waiting.
-         */
         @Test
         void aBackoffLongerThanThePacingIntervalAbsorbsIt() {
             Outcome agreed = agreed(() -> throttleThenAccept(null), UnaryOperator.identity(), 1);
@@ -403,11 +362,6 @@ class WorkflowsWebhookClientAsyncTest {
                     .willReturn(aResponse().withStatus(200)));
         }
 
-        /**
-         * Runs the scenario blocking, then asynchronously, and returns the outcome both produced.
-         *
-         * @param sends how many sends the scenario takes; the outcome is of the last one
-         */
         private Outcome agreed(Runnable stub, UnaryOperator<WorkflowsWebhookClient.Builder> config, int sends) {
             Outcome blocking = run(stub, config, sends, client -> client.send(card()));
             Outcome async =
@@ -446,8 +400,6 @@ class WorkflowsWebhookClientAsyncTest {
                 WebhookResponse response = send.apply(client);
                 return new Outcome("ok", response.statusCode(), response.attempts(), null, List.copyOf(waits), count());
             } catch (CompletionException wrapped) {
-                // join() wraps; the blocking path throws the cause directly. Comparing the causes is
-                // the point, so the wrapper comes off here rather than showing up as a difference.
                 return describe(Objects.requireNonNull(wrapped.getCause()), waits);
             } catch (RuntimeException thrown) {
                 return describe(thrown, waits);
@@ -481,23 +433,10 @@ class WorkflowsWebhookClientAsyncTest {
         }
     }
 
-    /**
-     * The asynchronous path must never wait by blocking a thread. Nothing else here checks that.
-     *
-     * <p>The recording seams cannot: they record a {@code Sleeper} and a {@code Delayer} call
-     * identically, so a {@code sleep} smuggled into the asynchronous driver still produces the
-     * expected waits. Measured, not guessed — replacing one {@code waitThen} with {@code sleep}
-     * left the whole suite green.
-     *
-     * <p>So these take the blocking seams away instead of recording them: the client's two ways to
-     * block, {@code Sleeper} and waiting on the transport's future, both throw here.
-     * {@link TheAsynchronousPathNeverBlocks#theBlockingPathTripsTheHttpGuard()} and
-     * {@link TheAsynchronousPathNeverBlocks#theBlockingPathTripsTheSleepGuard()} are the controls.
-     */
+    /** The recording seams cannot tell a sleep from a delay, so here the blocking seams throw instead. */
     @Nested
     class TheAsynchronousPathNeverBlocks {
 
-        /** A client whose every blocking seam fails the test instead of waiting. */
         private WorkflowsWebhookClient.Builder refusingToBlock(AtomicLong nanos, List<Duration> waits) {
             return sleepIsForbidden(nanos)
                     .transport(new RefusesToBeWaitedOn(HttpTransport.jdk(java.net.http.HttpClient.newHttpClient())))
@@ -508,7 +447,6 @@ class WorkflowsWebhookClientAsyncTest {
                     });
         }
 
-        /** The same, minus the http seam, so the two guards can be tripped one at a time. */
         private WorkflowsWebhookClient.Builder sleepIsForbidden(AtomicLong nanos) {
             return WorkflowsWebhookClient.builder(URI.create(server.baseUrl() + PATH))
                     .allowPlainHttp()
@@ -519,10 +457,6 @@ class WorkflowsWebhookClientAsyncTest {
                     });
         }
 
-        /**
-         * Warms the limiter on the first request, 429s the second, then delivers. The send under
-         * test therefore owes a pace <em>and</em> a backoff, which are the client's two waits.
-         */
         private void stubWarmupThenOneRetry() {
             server.stubFor(post(urlEqualTo(PATH))
                     .inScenario("guard")
@@ -558,10 +492,6 @@ class WorkflowsWebhookClientAsyncTest {
             assertThat(waits.get(1)).as("the backoff after the 429").isPositive();
         }
 
-        /**
-         * First control: the blocking path waits on the transport's future on its very first send.
-         * If that guard were toothless this would pass, and the test above would prove nothing.
-         */
         @Test
         void theBlockingPathTripsTheHttpGuard() {
             server.stubFor(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(200)));
@@ -573,7 +503,6 @@ class WorkflowsWebhookClientAsyncTest {
                     .hasMessageContaining("blocked in CompletableFuture.get");
         }
 
-        /** Second control, for the other seam: the blocking path sleeps its pace, and must trip. */
         @Test
         void theBlockingPathTripsTheSleepGuard() {
             server.stubFor(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(200)));
@@ -587,12 +516,6 @@ class WorkflowsWebhookClientAsyncTest {
         }
     }
 
-    /**
-     * Everything observable about one send: how it ended, what it took, and what it did on the way.
-     *
-     * @param kind {@code "ok"}, or the simple name of the exception that ended it
-     * @param requests how many requests had reached the stub by the time it ended
-     */
     private record Outcome(
             String kind,
             int statusCode,
@@ -601,11 +524,7 @@ class WorkflowsWebhookClientAsyncTest {
             List<Duration> waits,
             int requests) {}
 
-    /**
-     * A real transport whose futures refuse to be waited on. Delegating rather than stubbing keeps
-     * the asynchronous send going over the wire; only {@code get} and {@code join} throw, because
-     * reaching either from the asynchronous driver is the regression this catches.
-     */
+    /** A real transport whose futures throw on {@code get} and {@code join}. */
     private static final class RefusesToBeWaitedOn implements HttpTransport {
 
         private final HttpTransport delegate;
@@ -617,8 +536,7 @@ class WorkflowsWebhookClientAsyncTest {
         @Override
         @SuppressWarnings("FutureReturnValueIgnored")
         public CompletableFuture<HttpExchange.Response> send(HttpExchange.Request request) {
-            // Futures derived from this one (whenComplete and friends) are plain: the base class
-            // makes them, so only waiting on the one handed out trips the guard.
+            // Derived futures are plain, so only waiting on the one handed out trips the guard.
             CompletableFuture<HttpExchange.Response> guarded = new CompletableFuture<>() {
                 @Override
                 public HttpExchange.Response join() {

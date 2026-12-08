@@ -1,4 +1,3 @@
 [tools]
 java = "temurin-25"
-# docs/ only
 node = "26"

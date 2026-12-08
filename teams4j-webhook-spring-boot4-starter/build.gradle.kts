@@ -5,7 +5,6 @@ plugins {
 
 description = "Spring Boot 4 starter for the teams4j Workflows webhook client"
 
-// The sources are teams4j-webhook-spring-boot3-starter's, compiled here on Boot 4.
 val shared = "../teams4j-webhook-spring-boot3-starter/src"
 sourceSets {
     main {

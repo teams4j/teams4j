@@ -5,13 +5,12 @@ plugins {
 
 description = "Spring Boot 3 starter for the teams4j Workflows webhook client"
 
-// The sources are shared with teams4j-webhook-spring-boot4-starter, which compiles them on Boot 4.
+// Sources are shared with teams4j-webhook-spring-boot4-starter.
 dependencies {
     api(project(":teams4j-webhook"))
     api(project(":teams4j-cards-jackson2"))
     compileOnly(project(":teams4j-cards-jackson3"))
 
-    // A POM lower bound rather than an exported BOM import; a consumer's own BOM overrides it.
     implementation(libs.spring.boot.autoconfigure)
     annotationProcessor(platform(libs.spring.boot.dependencies))
     annotationProcessor(libs.spring.boot.configuration.processor)

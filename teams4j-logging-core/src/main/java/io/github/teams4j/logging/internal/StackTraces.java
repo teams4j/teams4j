@@ -10,11 +10,7 @@ public final class StackTraces {
 
     private StackTraces() {}
 
-    /**
-     * The first {@code maxLines} lines, every later {@code Caused by:} line, and a count of the
-     * rest. The root cause is usually last, so the causes survive the cut. Frames lose their
-     * {@code at}: on a card it only costs width.
-     */
+    /** The first {@code maxLines} lines, every later {@code Caused by:} line, and a count of the rest. */
     public static List<String> trim(String trace, int maxLines) {
         List<String> kept = new ArrayList<>();
         int omitted = 0;

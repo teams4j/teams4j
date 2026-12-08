@@ -7,7 +7,6 @@ description = "Log4j 2 appender that posts log events to a Microsoft Teams chann
 
 dependencies {
     implementation(project(":teams4j-logging-core"))
-    // The application's own Log4j; nothing here may raise it.
     compileOnly(libs.log4j.core)
     // Writes the plugin index Log4j finds the appender through.
     annotationProcessor(libs.log4j.core)
@@ -21,7 +20,6 @@ dependencies {
 }
 
 tasks.named<JavaCompile>("compileJava") {
-    // Names the GraalVM reachability metadata the plugin processor writes next to the index.
     options.compilerArgs.addAll(
         listOf("-Alog4j.graalvm.groupId=${project.group}", "-Alog4j.graalvm.artifactId=${project.name}"),
     )

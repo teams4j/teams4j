@@ -13,7 +13,6 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// Nothing but the JDK, checked: the clients built on this promise the same.
 forbiddenRuntimeDependencies {
     groups.set(setOf("com.fasterxml.jackson", "org.jetbrains.kotlin", "org.jetbrains.kotlinx"))
 }

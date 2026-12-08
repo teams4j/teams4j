@@ -11,9 +11,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * One log event, as every logging backend can describe it.
  *
- * @param level the backend's own level name, shown as it is
- * @param template the message before its arguments were filled in, when the backend has it; events
- *     that differ only in arguments then count as repeats of each other
+ * @param level the backend's own level name
+ * @param template the message before its arguments were filled in, if known; identifies repeats
  * @param stackTrace the throwable as the backend prints it
  * @param context MDC entries
  */
@@ -41,7 +40,7 @@ public record LogAlert(
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(logger, "logger");
         Objects.requireNonNull(message, "message");
-        // Sorted so the card is stable, and an MDC map may hold nulls.
+        // Sorted for a stable card; an MDC map may hold nulls.
         Map<String, String> sorted = new TreeMap<>();
         Objects.requireNonNull(context, "context").forEach((key, value) -> {
             if (key != null && value != null) {

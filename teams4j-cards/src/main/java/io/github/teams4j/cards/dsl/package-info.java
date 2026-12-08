@@ -1,7 +1,4 @@
-/**
- * Types in this package are null-marked: every type use is non-null unless it carries
- * {@link org.jspecify.annotations.Nullable}.
- */
+/** Builder DSL for Adaptive Cards. Null-marked. */
 @NullMarked
 package io.github.teams4j.cards.dsl;
 

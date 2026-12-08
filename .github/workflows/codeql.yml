@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: '0 22 * * 0' # Monday 07:00 KST, an hour before security.yml
+    - cron: '0 22 * * 0' # Monday 07:00 KST
   workflow_dispatch:
 
 permissions: {}
@@ -18,17 +18,14 @@ jobs:
   analyze:
     name: analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
-    # Builds PR code with security-events: write. Accepted: a fork's PR gets a read-only token
-    # regardless, and same-repo branches come from people who can already push.
     permissions:
       contents: read
-      security-events: write # upload the SARIF results
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Kotlin analysis needs a real build, so the JVM code is compiled below; build-mode none
-          # would silently skip every .kt file.
+          # build-mode none would silently skip every .kt file.
           - language: java-kotlin
             build-mode: manual
           - language: actions
@@ -41,7 +38,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The version is derived from the nearest release tag; a shallow clone has none.
           fetch-depth: 0
           persist-credentials: false
 
@@ -54,7 +50,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         if: matrix.language == 'java-kotlin'
         with:
-          # Only the dependency cache is wanted here; the build itself has to run, see below.
           cache-read-only: true
 
       - name: Initialize CodeQL
@@ -63,10 +58,7 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
-      # CodeQL only sees code that a compiler it traced actually compiled. The build cache would
-      # restore class files without running javac or kotlinc, and the Kotlin daemon compiles in a
-      # process CodeQL did not start, so both are turned off for this one build. The heap this
-      # needs is set in gradle.properties.
+      # CodeQL only sees what a traced compiler compiled: no build cache, no Kotlin daemon.
       - name: Build
         if: matrix.build-mode == 'manual'
         run: >

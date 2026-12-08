@@ -5,17 +5,13 @@ plugins {
 
 description = "Ktor routing for the teams4j bot endpoint"
 
-// The POM names the Ktor baseline as a lower bound; a consumer's own version wins. The newest 3.x
-// is tested with -PktorLine=latest, the way -PjacksonLine=latest probes Jackson: a dynamic version
-// on the test classpath only, so Dependabot never mistakes the probe for the baseline.
 val ktorLine = providers.gradleProperty("ktorLine").getOrElse("baseline")
 
 dependencies {
     api(project(":teams4j-bot-kotlin"))
     api(libs.ktor.server.core)
 
-    // The kotlinx binding, as in teams4j-bot-kotlin: a green suite here is the proof the endpoint
-    // runs without Jackson.
+    // kotlinx binding only: a green suite proves this path runs without Jackson.
     testImplementation(project(":teams4j-cards-kotlinx"))
     testImplementation(testFixtures(project(":teams4j-bot")))
     testImplementation(libs.ktor.server.test.host)

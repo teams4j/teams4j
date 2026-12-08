@@ -38,16 +38,8 @@ import io.github.teams4j.cards.ElementFallback;
 import io.github.teams4j.cards.FallbackDrop;
 
 /**
- * Teaches Jackson the handful of model types whose JSON shape annotations cannot describe.
- *
- * <p>Everything else in the model is bound by its own annotations, which is why this module is
- * small. What is left over is the places where the schema says a property is one of two shapes —
- * an element or the string {@code "drop"}, an object or a number — and the model holds that as a
- * closed pair. Deciding which of the two is in front of you means looking at the token, and that is
- * what a deserialiser is for.
- *
- * <p>Registered automatically by {@link CardJson}; register it by hand only when building a mapper
- * from scratch.
+ * Jackson module for the model types whose JSON shape annotations cannot describe. Registered by
+ * {@link CardJson}; register it by hand only on a mapper built from scratch.
  */
 public final class CardsModule extends SimpleModule {
 
@@ -62,7 +54,6 @@ public final class CardsModule extends SimpleModule {
         addSerializer(Dimension.class, new DimensionSerializer());
         addDeserializer(Dimension.class, new DimensionDeserializer());
 
-        // The three fallback positions differ only in what may stand in; the drop case is shared.
         addSerializer(ElementFallback.class, new FallbackSerializer<>());
         addDeserializer(
                 ElementFallback.class,
@@ -92,10 +83,7 @@ public final class CardsModule extends SimpleModule {
         });
     }
 
-    /**
-     * Jackson also reads an enum from its ordinal and from a padded name; the schema allows only
-     * the names, case aside. Anything else is an unknown value, read as the mapper reads one.
-     */
+    /** Rejects ordinals and padded names, which Jackson would otherwise accept. */
     private static final class NamesOnlyEnumDeserializer extends DelegatingDeserializer {
 
         private static final long serialVersionUID = 1L;
@@ -222,7 +210,7 @@ public final class CardsModule extends SimpleModule {
             if (token == JsonToken.VALUE_NUMBER_INT || token == JsonToken.VALUE_NUMBER_FLOAT) {
                 return new Dimension.Numeric(parser.getDecimalValue());
             }
-            // A boolean is read as text, as any scalar is into a string; an array or object is refused.
+            // A boolean is read as text, like any scalar into a string.
             if (token == JsonToken.VALUE_STRING || token == JsonToken.VALUE_TRUE || token == JsonToken.VALUE_FALSE) {
                 return new Dimension.Text(parser.getString());
             }
@@ -230,13 +218,6 @@ public final class CardsModule extends SimpleModule {
         }
     }
 
-    /**
-     * Writes a fallback as the schema does: the replacement on its own, or the bare string
-     * {@code "drop"}.
-     *
-     * <p>The replacement is written by whatever serialiser its own type has, which for the card
-     * unions means the discriminator it already carries comes along with it.
-     */
     private static final class FallbackSerializer<T> extends ValueSerializer<T> {
         @Override
         public void serialize(T value, JsonGenerator gen, SerializationContext serializers) {
@@ -258,13 +239,6 @@ public final class CardsModule extends SimpleModule {
         }
     }
 
-    /**
-     * Reads a fallback by looking at the token: a string is the drop option, an object is a
-     * replacement to be read as {@code content}.
-     *
-     * @param <T> the fallback type
-     * @param <C> what may stand in
-     */
     private static final class FallbackDeserializer<T, C> extends ValueDeserializer<T> {
 
         private final Class<C> content;
@@ -283,8 +257,7 @@ public final class CardsModule extends SimpleModule {
             if (parser.currentToken() == JsonToken.VALUE_STRING) {
                 String text = parser.getString().trim();
                 if (FallbackDrop.JSON.equalsIgnoreCase(text)) {
-                    // The cast is safe: FallbackDrop implements all three fallback interfaces, and
-                    // T is always one of them.
+                    // Safe: FallbackDrop implements all three fallback interfaces.
                     return (T) FallbackDrop.DROP;
                 }
                 throw context.weirdStringException(text, content, "expected \"drop\" or " + describedAs);

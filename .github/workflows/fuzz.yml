@@ -1,8 +1,5 @@
 name: Fuzz
 
-# Fuzzing mode for the Jazzer tests in teams4j-fuzz; CI's `build` already runs them in regression
-# mode, over the committed inputs. Each run starts from the seed corpus, not from the last run's.
-
 on:
   schedule:
     - cron: '0 18 * * *' # daily, 03:00 KST
@@ -42,7 +39,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The version is derived from the nearest release tag; a shallow clone has none.
           fetch-depth: 0
           persist-credentials: false
 
@@ -58,8 +54,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: ./gradlew :teams4j-fuzz:fuzz --tests "io.github.teams4j.fuzz.$TARGET" -PfuzzDuration=5m
 
-      # Jazzer writes a finding next to the committed inputs; committing it, renamed, is the
-      # regression test. Retention is short: in a public repository an artifact is a working repro.
+      # Short retention: in a public repository a finding is a working repro.
       - name: Upload the finding
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

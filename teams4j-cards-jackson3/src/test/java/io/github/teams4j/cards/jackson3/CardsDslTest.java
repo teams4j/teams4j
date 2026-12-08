@@ -31,10 +31,6 @@ import io.github.teams4j.cards.dsl.Actions;
 import io.github.teams4j.cards.dsl.CardBuilder;
 import io.github.teams4j.cards.dsl.Cards;
 
-/**
- * Behaviour of the builder DSL. The exact JSON each shape produces is pinned separately by
- * {@link DocumentedCardsTest}; this covers the decisions the DSL makes on the caller's behalf.
- */
 class CardsDslTest {
 
     private static final ObjectMapper MAPPER = CardJson.strictMapper();
@@ -45,7 +41,6 @@ class CardsDslTest {
         assertThat(Cards.card().version("1.6").text("hi").build().version()).isEqualTo("1.6");
     }
 
-    /** The schema defaults wrap to false, which clips text. The DSL flips it; see Elements#text. */
     @Test
     void textWrapsByDefaultAndTheDefaultCanBeOverridden() {
         assertThat(firstTextBlock(Cards.card().text("hi").build()).wrap()).isTrue();
@@ -91,7 +86,6 @@ class CardsDslTest {
         ColumnSet columnSet = (ColumnSet) card.body().get(1);
         List<Column> columns = requireNonNull(columnSet.columns());
         assertThat(columns).hasSize(2);
-        // The width's two wire forms are two cases of a closed type now, not one open value.
         assertThat(columns.get(0).width()).isEqualTo(Dimension.of("auto"));
         assertThat(columns.get(1).width()).isEqualTo(Dimension.of(2));
     }
@@ -127,10 +121,6 @@ class CardsDslTest {
                 .isEqualTo("{\"title\":\"Approve\",\"type\":\"Action.Submit\",\"data\":{\"id\":7}}");
     }
 
-    /**
-     * A webhook-bound card and a general one produce the same JSON for the same content; the
-     * difference between them exists only at compile time.
-     */
     @Test
     void aWebhookCardIsAnOrdinaryCardOnTheWire() throws Exception {
         String webhook = MAPPER.writeValueAsString(Cards.webhookCard()
@@ -143,11 +133,6 @@ class CardsDslTest {
         assertThat(webhook).isEqualTo(general);
     }
 
-    /**
-     * The compile-time half of the guarantee. An Action.Submit is not a WebhookAction, so this does not
-     * compile — which {@link WebhookActionTypingTest} proves by invoking the compiler. Here we only
-     * pin the type relationship the guarantee rests on.
-     */
     @Test
     void webhookActionsAreCardActionsButSubmitIsNotAWebhookAction() {
         assertThat(WebhookAction.class).isAssignableTo(CardAction.class);

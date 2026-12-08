@@ -1,8 +1,8 @@
 package io.github.teams4j.webhook;
 
 /**
- * The request never produced a response: the connection failed, timed out, or the sending thread
- * was interrupted. On interruption the interrupt flag is restored before this is thrown.
+ * The request never produced a response: the connection failed, timed out, or the sending thread was interrupted
+ * (the interrupt flag is restored).
  */
 public final class WebhookTransportException extends WebhookException {
 

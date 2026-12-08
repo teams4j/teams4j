@@ -13,7 +13,6 @@ import io.github.teams4j.cards.dsl.Cards;
 import io.github.teams4j.webhook.WebhookException;
 import io.github.teams4j.webhook.WorkflowsWebhookClient;
 
-/** Where a real application would put this. */
 class DeployNotifier {
 
     private static final Logger log = LoggerFactory.getLogger(DeployNotifier.class);
@@ -39,8 +38,6 @@ class DeployNotifier {
                             .add("At", Instant.now().toString()))
                     .openUrl("View logs", logUrl));
         } catch (WebhookException e) {
-            // This call is almost always inside the catch block of the failure being reported.
-            // Letting it escape would replace that failure with this one.
             log.warn("could not notify Teams", e);
         }
     }

@@ -7,19 +7,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/**
- * Structural difference between two JSON trees, as JSON-pointer-like paths. "Not equal" is useless
- * on a two-hundred line card; the harness exists to name the field that was lost.
- *
- * <p>Split into two kinds, because only one is a defect:
- *
- * <ul>
- *   <li><b>losses</b> — a field that disappeared, appeared, or changed value
- *   <li><b>normalisations</b> — a string differing only in case. The schema pairs every enum with a
- *       case-insensitive pattern and the model writes the canonical spelling. That is the only
- *       transformation applied to any string, so a case-only difference cannot be anything else.
- * </ul>
- */
+/** Structural diff of two JSON trees: losses are defects, case-only string differences are not. */
 final class JsonDiff {
 
     private JsonDiff() {}
@@ -79,14 +67,7 @@ final class JsonDiff {
         losses.add("~ " + path + ": " + brief(expected) + " -> " + brief(actual));
     }
 
-    /**
-     * Recognises the schema's bare-string shorthand written back in object form. {@code TextRun}
-     * and {@code TargetElement} accept a plain string for the single-property object, and the
-     * schema calls the two equivalent; the model reads either and writes the object.
-     *
-     * <p>Deliberately narrow: the object may carry only its discriminator plus one other property,
-     * whose value must equal the original string. Anything else is a loss.
-     */
+    /** A bare string written back as a single-property object, which the schema treats as equal. */
     private static boolean isShorthandExpansion(JsonNode expected, JsonNode actual) {
         if (!expected.isTextual() || !actual.isObject()) {
             return false;

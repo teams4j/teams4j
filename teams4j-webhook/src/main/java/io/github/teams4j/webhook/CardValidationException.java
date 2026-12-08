@@ -7,10 +7,7 @@ import io.github.teams4j.teams.profile.Severity;
 import io.github.teams4j.teams.profile.ValidationIssue;
 import io.github.teams4j.teams.profile.ValidationMode;
 
-/**
- * The card breaks a rule Teams enforces, and was not sent. Thrown only under
- * {@link ValidationMode#ENFORCE} and only for {@link Severity#ERROR}; warnings are logged instead.
- */
+/** The card breaks a rule Teams enforces and was not sent; thrown only under {@link ValidationMode#ENFORCE}. */
 public final class CardValidationException extends WebhookException {
 
     private static final long serialVersionUID = 1L;

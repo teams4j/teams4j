@@ -26,17 +26,10 @@ import io.github.teams4j.cards.jackson2.CardJson;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 import io.github.teams4j.cards.kotlinx.KotlinxJsonCodec;
 
-/**
- * BindingAgreementTest over arbitrary text rather than the official samples. Each binding reads an
- * invalid card by its own library's rules, so only three things are required: what both read, they
- * read alike; a card the schema accepts, neither refuses; and what either writes reads back to
- * itself. Text that either parser rejects as JSON is JsonCodecAgreementFuzzTest's business, and so
- * is a duplicate key, whose meaning JSON leaves open.
- */
+/** Each binding reads an invalid card by its own rules; only what both read must agree. */
 class CardBindingAgreementFuzzTest {
 
     private static final ObjectMapper JACKSON = CardJson.mapper();
-    // Compares trees rather than text, so property order is not a difference.
     private static final JsonCodec TREE = new JacksonJsonCodec();
     private static final JsonCodec KOTLINX_TREE = new KotlinxJsonCodec();
     private static final ObjectMapper NO_DUPLICATES =
@@ -99,7 +92,6 @@ class CardBindingAgreementFuzzTest {
         }
     }
 
-    /** A refusal is a {@link JsonProcessingException}; anything else escaping is a finding. */
     private static @Nullable CardValue viaJackson(String text) {
         try {
             AdaptiveCard card = JACKSON.readValue(text, AdaptiveCard.class);
@@ -110,7 +102,6 @@ class CardBindingAgreementFuzzTest {
         }
     }
 
-    /** A refusal is an {@link IllegalArgumentException}, which kotlinx's SerializationException is. */
     private static @Nullable CardValue viaKotlinx(String text) {
         try {
             var json = io.github.teams4j.cards.kotlinx.CardJson.INSTANCE;

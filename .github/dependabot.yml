@@ -12,12 +12,9 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # The catalog pins a Boot 3 baseline and a Boot 4 line on purpose; each moves within its major.
       - dependency-name: "org.springframework.boot:*"
         update-types: ["version-update:semver-major"]
-      # Jackson and Ktor are lower bounds the POMs name (a consumer's own version wins); the newest
-      # line is covered by the -PjacksonLine=latest / -PktorLine=latest CI jobs, not by bumping these.
-      # This also hides jacksonBuild (same coordinates); bump that one by hand.
+      # Lower bounds, not bumped. Also hides jacksonBuild (same coordinates): bump that by hand.
       - dependency-name: "com.fasterxml.jackson*"
       - dependency-name: "tools.jackson*"
       - dependency-name: "io.ktor:*"

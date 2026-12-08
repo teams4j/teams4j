@@ -12,7 +12,6 @@ import io.github.teams4j.teams.profile.TeamsProfileValidator;
 
 class NestingLimitTest {
 
-    /** A card nested {@code depth} containers deep. */
     private static String nested(int depth) {
         String open = "{\"type\":\"Container\",\"items\":[";
         return "{\"type\":\"AdaptiveCard\",\"version\":\"1.5\",\"body\":[" + open.repeat(depth)
@@ -27,7 +26,6 @@ class NestingLimitTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    /** Whatever passes the limit must bind and validate on a small stack. */
     @Test
     void theDeepestCardAcceptedFitsASmallStack() throws Exception {
         String json = nested(CardJson.MAX_NESTING_DEPTH / 2 - 2);

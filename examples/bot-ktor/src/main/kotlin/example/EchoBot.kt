@@ -16,27 +16,6 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
 
-/**
- * The same echo bot as `bot-spring-boot`, as a Ktor route. Everything suspends: the token check,
- * the Connector calls, the handler.
- *
- * ```
- * export TEAMS_BOT_APP_ID=... TEAMS_BOT_APP_SECRET=... TEAMS_BOT_TENANT_ID=...
- * ./gradlew :bot-ktor:run        # POST http://localhost:3978/api/messages
- * ```
- *
- * Or, without a tunnel or a tenant, against the Agents Playground on this machine. Development only:
- * the verifier lets requests without a token through, and the bot sends none either.
- *
- * ```
- * export TEAMS_BOT_APP_ID=00000000-0000-0000-0000-00000000000011 TEAMS_BOT_ALLOW_ANONYMOUS=true
- * ./gradlew :bot-ktor:run
- * npx -y @microsoft/m365agentsplayground -e http://localhost:3978/api/messages -c msteams
- * ```
- *
- * No Jackson: `teams4j-cards-kotlinx` supplies both the card writer and the JSON codec the bot
- * module reads activities and tokens with. `./gradlew :bot-ktor:check` asserts that.
- */
 fun main() {
     val appId = env("TEAMS_BOT_APP_ID")
     val secret = System.getenv("TEAMS_BOT_APP_SECRET")?.takeIf { it.isNotBlank() }
@@ -62,7 +41,7 @@ fun main() {
                 when {
                     activity.isBotAdded(connector.botId()) ->
                         connector.sendActivityAwait(where, Activity.message("Hello! Say something and I will echo it."))
-                    // Before the value check: an Action.Execute invoke carries a value too, and wants its answer in the response.
+                    // Before the value check: an Action.Execute invoke carries a value too.
                     activity.isInvoke() -> return@teamsBot InvokeResponse.message("Received ${activity.name()}")
                     activity.value() != null ->
                         connector.replyToActivityAwait(where, activity.id()!!, Activity.message("You pressed: ${activity.value()}"))

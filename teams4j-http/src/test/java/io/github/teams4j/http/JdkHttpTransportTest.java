@@ -22,14 +22,9 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
-/** The one thing the JDK transport decides on its own: how it speaks to a plain-HTTP address. */
 class JdkHttpTransportTest {
 
-    /**
-     * A raw socket, because a real HTTP server would hide the point: the JDK client, left to its
-     * default, asks a plain-HTTP server to upgrade to HTTP/2, and a Node server (the Agents
-     * Playground among them) answers by closing the socket. The transport must not ask.
-     */
+    /** A raw socket: a real HTTP server would hide the h2c upgrade the transport must not ask for. */
     @Test
     void speaksHttp11ToAPlainHttpAddressWithoutAskingForAnUpgrade() throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
@@ -53,7 +48,6 @@ class JdkHttpTransportTest {
         }
     }
 
-    /** A remote server chooses how much it sends; past the limit the exchange fails instead of buffering it. */
     @Test
     void aResponseBodyOverTheLimitFailsTheExchange() throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
@@ -74,7 +68,6 @@ class JdkHttpTransportTest {
         }
     }
 
-    /** Without this the exchange outlives its caller, with no deadline left to end it. */
     @Test
     void cancellingTheResultEndsTheExchange() throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
@@ -96,7 +89,6 @@ class JdkHttpTransportTest {
         }
     }
 
-    /** The JDK's own message quotes the whole URI, and a webhook's query is its credential. */
     @Test
     void aUriTheClientCannotSendToFailsWithoutBeingQuoted() {
         CompletableFuture<HttpExchange.Response> sent = HttpTransport.jdk(
@@ -109,7 +101,6 @@ class JdkHttpTransportTest {
                 .hasMessageNotContaining("S3CRET");
     }
 
-    /** The JDK's message quotes a header value it refuses, and Authorization carries the token. */
     @Test
     void aHeaderTheClientRefusesFailsWithoutBeingQuoted() {
         CompletableFuture<HttpExchange.Response> sent = HttpTransport.jdk(
@@ -129,7 +120,6 @@ class JdkHttpTransportTest {
                 .hasNoCause();
     }
 
-    /** Answers the head and one byte of a longer body, then waits for the client to hang up. */
     private static void stall(ServerSocket server, CompletableFuture<Void> headSent) {
         try (Socket socket = server.accept()) {
             BufferedReader in =
@@ -168,7 +158,6 @@ class JdkHttpTransportTest {
         }
     }
 
-    /** Reads one request's head, answers 201, and hands the head back. */
     private static List<String> serveOnce(ServerSocket server) {
         try (Socket socket = server.accept();
                 BufferedReader in =

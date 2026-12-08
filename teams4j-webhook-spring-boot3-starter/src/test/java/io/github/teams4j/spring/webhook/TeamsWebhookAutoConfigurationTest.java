@@ -31,20 +31,11 @@ class TeamsWebhookAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(TeamsWebhookAutoConfiguration.class));
 
-    /**
-     * No URL, no client. An application that has the starter on its classpath but does not post to
-     * Teams must still start.
-     */
     @Test
     void withoutAUrlNoClientIsRegistered() {
         runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WorkflowsWebhookClient.class));
     }
 
-    /**
-     * An application makes the webhook optional with `url: ${TEAMS_WEBHOOK_URL:}`, which binds to
-     * an empty string when the variable is unset. `@ConditionalOnProperty` matched that — present
-     * is present — and the application died on a NullPointerException. Blank has to mean missing.
-     */
     @Test
     void aBlankUrlCountsAsUnset() {
         runner.withPropertyValues("teams4j.webhook.url=")
@@ -53,10 +44,6 @@ class TeamsWebhookAutoConfigurationTest {
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WorkflowsWebhookClient.class));
     }
 
-    /**
-     * One dependency is enough, which is what a starter is for. `teams4j-webhook` refuses to pick
-     * a binding; the starter picks for it, because a Boot application is a Jackson world.
-     */
     @Test
     void registersTheJacksonBindingSoTheStarterIsSelfContained() {
         runner.withPropertyValues("teams4j.webhook.url=" + URL)
@@ -67,11 +54,6 @@ class TeamsWebhookAutoConfigurationTest {
                         .isEqualTo("io.github.teams4j.cards." + System.getProperty("teams4j.test.binding")));
     }
 
-    /**
-     * The Spring answer for an application writing cards with kotlinx.serialization: one bean, no
-     * exclusions, no discovery — which is why the auto-configuration takes the writer as a bean
-     * rather than looking it up itself.
-     */
     @Test
     void anApplicationsOwnCardWriterBeanWins() {
         runner.withUserConfiguration(OwnCardWriter.class)
@@ -79,7 +61,6 @@ class TeamsWebhookAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasSingleBean(CardWriter.class);
                     assertThat(context.getBean(CardWriter.class)).isInstanceOf(StubCardWriter.class);
-                    // and the client actually writes through it
                     assertThat(context.getBean(WorkflowsWebhookClient.class).serialise(WebhookMessage.of(card())))
                             .contains("\"content\":{\"stub\":true}");
                 });
@@ -163,14 +144,12 @@ class TeamsWebhookAutoConfigurationTest {
                         .isEqualTo(URI.create("https://example.com/mine")));
     }
 
-    /** A bad URL should stop the context rather than surface at the first notification. */
     @Test
     void aNonHttpsUrlFailsStartup() {
         runner.withPropertyValues("teams4j.webhook.url=http://example.com/hook")
                 .run(context -> assertThat(context).hasFailed());
     }
 
-    /** The URL is the credential: a value that is not a URI, such as a quoted one, must not be printed. */
     @Test
     void aUrlThatIsNotAUriFailsStartupWithoutBeingQuoted() {
         for (String bad :
@@ -184,7 +163,6 @@ class TeamsWebhookAutoConfigurationTest {
         }
     }
 
-    /** Spring's own URI conversion encoded the escapes of a Workflows URL a second time. */
     @Test
     void percentEscapesInTheUrlAreKept() {
         String escaped = URL + "?sp=%2Ftriggers%2Fmanual%2Frun&sig=abc";
@@ -194,11 +172,6 @@ class TeamsWebhookAutoConfigurationTest {
                         .hasToString(escaped));
     }
 
-    /**
-     * Pointing a local profile at a stub is the one reason to lift that check, so it takes an
-     * explicit property rather than a `WorkflowsWebhookClient` bean of one's own — the builder
-     * method behind it is what a bean would have had to call anyway.
-     */
     @Test
     void allowPlainHttpLetsAStubUrlThrough() {
         runner.withPropertyValues(
@@ -219,10 +192,6 @@ class TeamsWebhookAutoConfigurationTest {
                         .isFalse());
     }
 
-    /**
-     * The Spring answer for a shared HTTP client: one {@code HttpTransport} bean, and every teams4j
-     * client in the context sends through it without anyone re-declaring the client beans.
-     */
     @Test
     void anHttpTransportBeanIsUsedForTheSends() {
         runner.withUserConfiguration(OwnTransport.class)

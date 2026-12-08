@@ -1,9 +1,6 @@
 package io.github.teams4j.teams.profile;
 
-/**
- * How much a {@link ValidationIssue} matters. The split is about what Teams does with the card, not
- * about how confident the rule is.
- */
+/** How much a {@link ValidationIssue} matters. */
 public enum Severity {
 
     /** Teams will reject the card, or the offending part cannot work at all. */

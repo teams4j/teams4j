@@ -26,7 +26,6 @@ class KotlinxJsonCodecTest {
         }
     }
 
-    /** An activity is parsed before its token is checked, and BigDecimal(String) is quadratic in the length. */
     @Test
     @Timeout(5)
     fun aLongerNumberIsRefusedBeforeItIsConverted() {
@@ -34,7 +33,6 @@ class KotlinxJsonCodecTest {
             .isInstanceOf(IllegalArgumentException::class.java)
     }
 
-    /** The typed model's numbers go through readNumber, which must hold the same limit. */
     @Test
     @Timeout(5)
     fun aLongerNumberInATypedCardIsRefused() {
@@ -47,7 +45,6 @@ class KotlinxJsonCodecTest {
         CardJson.decode(card(properties[0], "9".repeat(1000)))
     }
 
-    /** Literals Jackson refuses are refused here too, so the bindings read the same documents. */
     @Test
     fun nonStandardLiteralsAreRefused() {
         for (literal in listOf("TRUE", "False", "+1", "01", ".5", "1.")) {

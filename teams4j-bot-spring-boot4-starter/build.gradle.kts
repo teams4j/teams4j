@@ -23,8 +23,7 @@ dependencies {
     compileOnly(project(":teams4j-cards-jackson2"))
 
     implementation(libs.spring.boot4.autoconfigure)
-    // The endpoint is a Spring MVC controller. Compile-only, so an application without MVC still
-    // gets the beans and simply has no endpoint registered.
+    // Compile-only: without MVC the beans exist and no endpoint is registered.
     compileOnly(platform(libs.spring.boot4.dependencies))
     compileOnly(libs.spring.web)
     annotationProcessor(platform(libs.spring.boot4.dependencies))

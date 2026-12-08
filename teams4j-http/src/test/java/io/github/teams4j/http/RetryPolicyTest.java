@@ -72,7 +72,6 @@ class RetryPolicyTest {
         assertThat(atCeiling.backoff(3)).isEqualTo(Duration.ofMillis(2000));
     }
 
-    /** Full jitter: the delay is drawn from zero up to the ceiling, not fixed at it. */
     @Test
     void theDelayIsJitteredBelowTheCeiling() {
         assertThat(policy(0.0).backoff(3)).isZero();
@@ -98,7 +97,6 @@ class RetryPolicyTest {
         assertThat(policy(1.0).retryAfter(httpDate)).contains(Duration.ofSeconds(30));
     }
 
-    /** A date already gone means "now", not a negative wait. */
     @Test
     void anHttpDateInThePastMeansNoWait() {
         assertThat(policy(1.0).retryAfter("Thu, 27 Aug 2026 09:59:00 GMT")).contains(Duration.ZERO);
@@ -119,10 +117,6 @@ class RetryPolicyTest {
         assertThat(parsed).isPresent();
     }
 
-    /**
-     * The decision both send paths run on. Covered here rather than only through the client so that
-     * the rules are pinned in one place, in the terms they are written in.
-     */
     @Nested
     class Decide {
 
@@ -157,7 +151,6 @@ class RetryPolicyTest {
                     .isEqualTo(new RetryPolicy.Decision.GiveUp(Duration.ofSeconds(7)));
         }
 
-        /** Honouring it would hold the send open for ten minutes; the caller gets the number instead. */
         @Test
         void aRetryAfterBeyondMaxBackoffGivesUpRatherThanWaiting() {
             assertThat(policy(1.0).decide(1, 429, "600"))
@@ -171,10 +164,7 @@ class RetryPolicyTest {
             assertThat(policy(1.0).decideAfterTransportFailure(3)).isEqualTo(new RetryPolicy.Decision.GiveUp(null));
         }
 
-        /**
-         * Compiled at 21, so the switch is exhaustive: a fourth {@code Decision} would break this
-         * test rather than being silently ignored by a driver loop that never learned about it.
-         */
+        /** Exhaustive switch: a fourth {@code Decision} must break this test. */
         @Test
         void thereAreExactlyThreeOutcomes() {
             List<RetryPolicy.Decision> decisions = List.of(

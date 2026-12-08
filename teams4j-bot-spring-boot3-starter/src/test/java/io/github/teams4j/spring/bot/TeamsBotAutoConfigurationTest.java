@@ -28,7 +28,6 @@ import io.github.teams4j.http.HttpExchange;
 import io.github.teams4j.http.HttpTransport;
 import io.github.teams4j.teams.profile.ValidationMode;
 
-/** The beans, in a context without a web layer: what every Boot application gets from the starter. */
 class TeamsBotAutoConfigurationTest {
 
     /** The binding package the starter under test brings, set by its build. */
@@ -77,7 +76,6 @@ class TeamsBotAutoConfigurationTest {
                         .isEqualTo("https://login.microsoftonline.com/tenant-1/oauth2/v2.0/token"));
     }
 
-    /** An app id without a secret is a misconfiguration, and the place to learn that is startup. */
     @Test
     void anAppIdWithoutASecretFailsStartup() {
         runner.withPropertyValues("teams4j.bot.app-id=app-id").run(context -> {
@@ -88,7 +86,6 @@ class TeamsBotAutoConfigurationTest {
         });
     }
 
-    /** The one exception: the local emulator wants no token either way, so no secret is needed. */
     @Test
     void allowAnonymousWithoutASecretIsTheEmulatorModeAndSendsNoToken() {
         runner.withPropertyValues("teams4j.bot.app-id=app-id", "teams4j.bot.allow-anonymous=true")
@@ -114,7 +111,6 @@ class TeamsBotAutoConfigurationTest {
                 });
     }
 
-    /** With a secret as well, an unauthenticated request would get a reply carrying the real token: refused. */
     @Test
     void allowAnonymousWithASecretFailsAtStartup() {
         runner.withPropertyValues(CREDENTIALS)
@@ -137,7 +133,6 @@ class TeamsBotAutoConfigurationTest {
                         .hasMessageContaining("cannot be combined with credentials"));
     }
 
-    /** The guard reads the beans that receive and reply, not only what the starter builds them from. */
     @Test
     void allowAnonymousWithATokenSendingConnectorOfTheApplicationsOwnFailsAtStartup() {
         runner.withPropertyValues("teams4j.bot.app-id=app-id", "teams4j.bot.allow-anonymous=true")
@@ -158,7 +153,6 @@ class TeamsBotAutoConfigurationTest {
                         .hasMessageContaining("cannot be combined with credentials"));
     }
 
-    /** The receiver inside an endpoint bean need not be a bean itself. */
     @Test
     void anAnonymousEndpointOfTheApplicationsOwnWithASecretFailsAtStartup() {
         runner.withPropertyValues(CREDENTIALS)
@@ -260,11 +254,6 @@ class TeamsBotAutoConfigurationTest {
                         .isEqualTo("mine"));
     }
 
-    /**
-     * One {@code HttpTransport} bean and the Connector client sends through it: the token request
-     * and the activity both. The same bean carries the webhook client, so a shared pool is declared
-     * once.
-     */
     @Test
     void anHttpTransportBeanCarriesTheConnectorCalls() {
         runner.withPropertyValues(CREDENTIALS)
@@ -280,7 +269,6 @@ class TeamsBotAutoConfigurationTest {
                 });
     }
 
-    /** The controller needs MVC, and this context has none; a handler alone does not conjure it. */
     @Test
     void withoutAWebLayerAHandlerRegistersNoController() {
         runner.withPropertyValues(CREDENTIALS)

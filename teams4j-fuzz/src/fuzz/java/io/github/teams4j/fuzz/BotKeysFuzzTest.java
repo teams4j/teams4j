@@ -17,7 +17,6 @@ import io.github.teams4j.bot.TokenVerificationException;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 import io.github.teams4j.http.HttpExchange;
 
-/** Whatever the OpenID metadata or the key set says, a token is accepted or refused with TokenVerificationException. */
 class BotKeysFuzzTest {
 
     private static final String APP_ID = "app-id";

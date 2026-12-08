@@ -14,14 +14,6 @@ import io.github.teams4j.cards.jackson2.CardJson;
 import io.github.teams4j.cards.jackson2.JacksonCardWriter;
 import io.github.teams4j.webhook.WebhookMessage;
 
-/**
- * The envelope used to be bound by Jackson and is now written by hand, so the test is the old
- * implementation: every case is checked against what {@code CardJson.mapper()} produces for the
- * same record.
- *
- * <p>That comparison is the whole safety argument for hand-written JSON here, and it fails the
- * moment the two disagree by a single byte.
- */
 class EnvelopeWriterTest {
 
     private final ObjectMapper jackson = CardJson.mapper();
@@ -61,10 +53,8 @@ class EnvelopeWriterTest {
         agreesWithJackson(WebhookMessage.of(card("Deploy failed")));
     }
 
-    /** Non-ASCII text goes through unescaped, carried by UTF-8, which is what Jackson does. */
     @Test
     void agreesWithJacksonOnTextThatIsNotAscii() {
-        // Sample only: Hangul (3-byte), an emoji (4-byte) and an em dash (3-byte).
         String nonAsciiSample = "non-ASCII sample: 한글 🚨 — ok";
         agreesWithJackson(WebhookMessage.of(card(nonAsciiSample)));
     }
@@ -107,11 +97,6 @@ class EnvelopeWriterTest {
                 "me\"ssage", List.of(new WebhookMessage.Attachment("application/x-\n-odd", null, card("hi")))));
     }
 
-    /**
-     * The escape rule itself, stated once. Everything from {@code U+0020} up is written through,
-     * the solidus included — escaping it is allowed by the grammar but Jackson does not, and the
-     * two have to agree.
-     */
     @Test
     void escapesTheControlCharactersJsonRequiresAndLeavesTheRestAlone() {
         String input = "" + (char) 0x00 + (char) 0x1f + "\b\f\n\r\t\"\\/ê";

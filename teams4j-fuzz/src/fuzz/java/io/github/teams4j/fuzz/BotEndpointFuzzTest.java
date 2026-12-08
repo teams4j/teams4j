@@ -32,7 +32,6 @@ import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 import io.github.teams4j.http.HttpExchange;
 import io.github.teams4j.http.HttpTransport;
 
-/** The bot's messaging endpoint takes requests from anyone, so every request must end in 200, 400 or 401. */
 class BotEndpointFuzzTest {
 
     private static final String APP_ID = "app-id";
@@ -56,7 +55,6 @@ class BotEndpointFuzzTest {
         answer(TOKEN, new String(data.consumeRemainingAsBytes(), StandardCharsets.UTF_8));
     }
 
-    /** The adapters' path: bytes in, 413 exactly when the body is over the limit either way. */
     @FuzzTest
     void bodyStream(FuzzedDataProvider data) throws IOException {
         byte[] bytes = data.consumeRemainingAsBytes();
@@ -81,7 +79,6 @@ class BotEndpointFuzzTest {
         }
     }
 
-    /** Touches every lazy read a handler might make; each is documented to turn a bad shape into absence. */
     private static final ActivityHandler READ_EVERYTHING = activity -> {
         activity.teamsChannelData();
         activity.isTargeted();

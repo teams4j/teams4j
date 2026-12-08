@@ -19,9 +19,8 @@ public final class HttpExchange {
     /**
      * One request.
      *
-     * @param method {@code GET}, {@code POST}, {@code PUT} or {@code DELETE}
-     * @param headers in the order given; header names are case-insensitive on the wire
-     * @param body UTF-8 text, or null for a request without one
+     * @param headers sent in the order given
+     * @param body UTF-8 text, or null for none
      * @param timeout for the whole exchange
      */
     public record Request(

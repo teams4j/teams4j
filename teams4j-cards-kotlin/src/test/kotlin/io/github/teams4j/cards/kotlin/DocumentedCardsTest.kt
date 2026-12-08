@@ -18,10 +18,7 @@ import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 
-/**
- * The Java `DocumentedCardsTest` cases built with the Kotlin DSL and compared against the same golden
- * files, read-only. Update the files from the Java side with `-PgoldenUpdate=true`.
- */
+/** Golden files are read-only here; update them from the Java side with `-PgoldenUpdate=true`. */
 class DocumentedCardsTest {
     private val goldenDir = Path.of("../teams4j-cards-jackson2/src/test/resources/golden")
     private val writer = CardJson.strictMapper().writerWithDefaultPrettyPrinter()
@@ -46,7 +43,6 @@ class DocumentedCardsTest {
             }
         }
 
-    /** With the Java side's orphan check, this makes the two case sets identical. */
     @TestFactory
     fun `covers every golden file`(): List<DynamicTest> =
         goldenDir

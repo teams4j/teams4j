@@ -9,10 +9,7 @@ val ktorVersion = property("ktorVersion") as String
 dependencies {
     implementation("io.github.teams4j:teams4j-bot-ktor")
     implementation("io.github.teams4j:teams4j-cards-kotlin")
-    // The kotlinx binding, so this bot has no Jackson anywhere: cards and activities both go
-    // through kotlinx.serialization.
     runtimeOnly("io.github.teams4j:teams4j-cards-kotlinx")
-    // teams4j-bot-ktor depends on ktor-server-core only; the engine is the application's choice.
     implementation("io.ktor:ktor-server-netty:$ktorVersion")
     runtimeOnly("org.slf4j:slf4j-simple:2.0.20")
 }
@@ -31,7 +28,6 @@ tasks.named<JavaExec>("run") {
     }
 }
 
-// The claim this example makes, checked rather than described.
 tasks.register("checkNoJackson") {
     description = "Fails if Jackson reached this example's runtime classpath"
     group = "verification"

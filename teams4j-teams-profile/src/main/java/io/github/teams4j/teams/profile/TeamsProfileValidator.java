@@ -35,23 +35,8 @@ import io.github.teams4j.cards.TableRow;
 import io.github.teams4j.cards.TextRun;
 
 /**
- * Checks a card against what Microsoft Teams actually renders. Immutable and safe to share.
- *
- * <p>The Adaptive Cards schema is the union of what every host supports; Teams implements a subset
- * and adds guidance of its own, so a card can be perfectly valid and still arrive broken. Holding
- * that difference is the reason to use this library rather than hand-written JSON.
- *
- * <pre>{@code
- * List<ValidationIssue> issues = TeamsProfileValidator.forWebhook().validate(card);
- * if (ValidationIssue.anyError(issues)) {
- *     throw new IllegalArgumentException(issues.toString());
- * }
- * }</pre>
- *
- * <p>Findings are returned rather than thrown, so the caller sets the policy; the webhook client
- * refuses to send on an {@link Severity#ERROR} by default. The whole tree is walked, which is the
- * half of the webhook guarantee types cannot give: an {@code Action.Submit} nested inside an
- * {@code Action.ShowCard} is out of reach of any signature but is caught here.
+ * Checks a card against what Microsoft Teams actually renders; findings are returned, not thrown.
+ * Immutable and safe to share.
  */
 public final class TeamsProfileValidator {
 
@@ -84,10 +69,7 @@ public final class TeamsProfileValidator {
     /** A media source Teams cannot play. It still renders, offering a link to a browser. */
     public static final String RULE_MEDIA_HOST = "media-host";
 
-    /**
-     * A media source with no mime type. An error, not a warning: measured on 2026-09-01, a card
-     * carrying one is answered {@code 202} and then never posted, whatever the host.
-     */
+    /** A media source with no mime type: Teams answers 202 and never posts the card. */
     public static final String RULE_MEDIA_MIME_TYPE = "media-mime-type";
 
     private final TeamsContext context;
@@ -154,11 +136,7 @@ public final class TeamsProfileValidator {
         }
     }
 
-    /**
-     * Compares dotted numeric versions. An unparseable version yields 0, i.e. no finding: the
-     * schema allows any string here, and inventing a complaint about one is worse than staying
-     * quiet.
-     */
+    /** Compares dotted numeric versions; an unparseable one yields 0, i.e. no finding. */
     private static int compareVersions(String left, String right) {
         String[] a = left.split("\\.");
         String[] b = right.split("\\.");
@@ -195,14 +173,6 @@ public final class TeamsProfileValidator {
         }
     }
 
-    /**
-     * Descends into one element.
-     *
-     * <p>An {@code instanceof} chain rather than a switch: the baseline is Java 17, where pattern
-     * matching for switch is still a preview feature (D-7). {@code ElementCoverageTest} walks
-     * {@code CardElement.getPermittedSubclasses()} so that an element added by a future schema
-     * cannot quietly go unvisited here.
-     */
     private void element(@Nullable CardElement element, String path, List<ValidationIssue> out) {
         if (element == null) {
             return;
@@ -221,9 +191,7 @@ public final class TeamsProfileValidator {
             List<Image> images = imageSet.images();
             if (images != null) {
                 for (int i = 0; i < images.size(); i++) {
-                    // Back through element() rather than straight to image(): an Image in an
-                    // ImageSet has a fallback like any other element, and element() is where that
-                    // is descended into.
+                    // Through element(), not image(): an Image in an ImageSet has a fallback too.
                     element(images.get(i), join(path, "images") + "[" + i + "]", out);
                 }
             }
@@ -236,8 +204,6 @@ public final class TeamsProfileValidator {
         } else if (element instanceof InputText input) {
             selectAction(input.inlineAction(), join(path, "inlineAction"), out);
         }
-        // TextBlock, FactSet and the remaining Input types hold nothing this validator descends
-        // into and carry no Teams-specific restriction.
     }
 
     private void columnSet(ColumnSet columnSet, String path, List<ValidationIssue> out) {
@@ -347,11 +313,7 @@ public final class TeamsProfileValidator {
         }
     }
 
-    /**
-     * The lowercase extension of an image URL, or null when there is nothing to judge — a data URI,
-     * an extensionless CDN path, an unparseable URL. Only a definite extension produces a finding;
-     * an animated GIF is indistinguishable from a still one here and is not detectable at all.
-     */
+    /** The lowercase extension of an image URL, or null when there is nothing to judge. */
     private static @Nullable String imageFormat(@Nullable String url) {
         if (url == null || url.startsWith("data:")) {
             return null;
@@ -440,16 +402,7 @@ public final class TeamsProfileValidator {
         }
     }
 
-    /**
-     * Descends into a fallback.
-     *
-     * <p>A fallback is what Teams renders when the thing it hangs off cannot be rendered, so it is
-     * card content like any other and every rule here applies inside it: a webhook card with an
-     * {@code Action.Submit} in a fallback is exactly as broken as one with it in the open.
-     *
-     * <p>Three overloads because the schema has three fallback positions. The drop case carries
-     * nothing to descend into.
-     */
+    /** A fallback is card content: every rule applies inside it. */
     private void fallback(@Nullable ElementFallback fallback, String path, List<ValidationIssue> out) {
         if (fallback instanceof ElementFallback.Replacement replacement) {
             element(replacement.element(), path, out);
@@ -491,17 +444,12 @@ public final class TeamsProfileValidator {
                             + " clickable and answers \"Unable to reach app\". Use Action.OpenUrl,"
                             + " Action.ShowCard, Action.ToggleVisibility or Action.Execute"));
         } else if (action instanceof ActionShowCard showCard) {
-            // The nested card is where a submit hides from every signature; walk it as a card so
-            // its own body and actions are checked too. Its version is the outer card's.
+            // Walked as a card; its version is the outer card's.
             card(showCard.card(), join(path, "card"), out, false);
         }
     }
 
-    /**
-     * A pixel count from a schema width or height, or null when it is not an explicit pixel value.
-     * These properties are "auto", "stretch", a weight, a percentage or "48px" depending on where
-     * they appear, and only the last is measurable.
-     */
+    /** A pixel count from a schema width or height, or null when it is not an explicit pixel value. */
     private static @Nullable Integer pixelValue(@Nullable Object value) {
         String text;
         if (value instanceof Dimension.Text dimension) {

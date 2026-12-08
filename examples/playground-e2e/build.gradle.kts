@@ -1,14 +1,4 @@
-// The Spring bot example against a real Microsoft 365 Agents Playground, headless: the Playground
-// is started with npx and driven through the routes its own UI uses. Opt-in, because it needs Node
-// and a network to fetch the package:
-//
-//   ./gradlew :playground-e2e:test -PplaygroundE2e
-//
-// The routes are not documented, so the Playground version is pinned in the test; a failure after a
-// bump is a Playground change to read about, not necessarily a bot bug.
-
 val bootVersion = property("bootVersion") as String
-// One starter per Boot line: teams4j-*-spring-boot3-starter or -boot4-starter.
 val bootLine = bootVersion.substringBefore('.')
 
 dependencies {

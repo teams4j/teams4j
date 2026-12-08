@@ -11,24 +11,14 @@ import io.github.teams4j.cards.FactSet;
 import io.github.teams4j.cards.Image;
 import io.github.teams4j.cards.TextBlock;
 
-/**
- * A sink for card elements, used for a card's body and for the contents of a container or column.
- *
- * <p>Each method covers a common element with its usual defaults; anything else is built with the
- * generated builders and handed to {@link #add}. That split keeps the DSL a thin layer over the
- * generated model rather than a second, drifting API surface.
- */
+/** A sink for card elements: a card's body, or the contents of a container or column. */
 public final class Elements {
 
     private final List<CardElement> items = new ArrayList<>();
 
     Elements() {}
 
-    /**
-     * A wrapping text block. The schema's {@code wrap} defaults to false and clips at the card's
-     * width, which is almost never what a notification wants, so the DSL flips it;
-     * {@link #text(String, Consumer)} can set it back.
-     */
+    /** A wrapping text block: {@code wrap} is set to true, unlike the schema default. */
     public Elements text(String text) {
         return text(text, b -> {});
     }

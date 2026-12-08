@@ -19,10 +19,6 @@ import io.github.teams4j.bot.TokenProvider;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 import io.github.teams4j.http.HttpExchange;
 
-/**
- * Whatever the Connector answers, every call ends in a result, a BotException, or the
- * IllegalStateException documented for an answer with the wrong shape.
- */
 class ConnectorResponseFuzzTest {
 
     private static final URI SERVICE_URL = URI.create("https://smba.trafficmanager.net/teams");
@@ -56,7 +52,6 @@ class ConnectorResponseFuzzTest {
         }
     }
 
-    /** The token endpoint's answer: a token, or TokenAcquisitionException. */
     @FuzzTest
     void tokenResponse(FuzzedDataProvider data) {
         int status = data.consumeInt(100, 599);

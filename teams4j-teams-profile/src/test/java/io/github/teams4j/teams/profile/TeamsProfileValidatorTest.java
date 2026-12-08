@@ -55,7 +55,6 @@ class TeamsProfileValidatorTest {
         assertThat(WEBHOOK.validate(card)).isEmpty();
     }
 
-    /** The compile-time guarantee's runtime half. */
     @Nested
     class SubmitInAWebhookCard {
 
@@ -70,7 +69,6 @@ class TeamsProfileValidatorTest {
                     .returns("actions[0]", ValidationIssue::path);
         }
 
-        /** The case no signature can reach: nested inside a ShowCard. P3-11. */
         @Test
         void isAnErrorInsideAShowCard() {
             AdaptiveCard card = card().actions(List.of(ActionShowCard.builder()
@@ -124,14 +122,7 @@ class TeamsProfileValidatorTest {
     @Nested
     class UnsupportedProperties {
 
-        /**
-         * Teams renders these styles, so there is nothing to warn about.
-         *
-         * <p>This asserted the opposite until 2026-09-01, on the strength of Microsoft's
-         * documentation. The tenant run showed a blue positive button and a red destructive one, so
-         * the {@code action-style} rule was a false warning and was deleted. The test stays,
-         * inverted, so re-deriving the rule from the docs fails here.
-         */
+        /** Deliberately inverted: a tenant run showed Teams renders these styles. */
         @Test
         void positiveAndDestructiveStylesAreNotWarned() {
             AdaptiveCard card = card().actions(List.of(
@@ -150,13 +141,7 @@ class TeamsProfileValidatorTest {
             assertThat(WEBHOOK.validate(card)).isEmpty();
         }
 
-        /**
-         * Teams honours {@code isEnabled} on an {@code Action.Submit}.
-         *
-         * <p>Also inverted on 2026-09-01: the button rendered greyed out and refused the click, so
-         * the {@code submit-is-enabled} rule was deleted. Checked against a bot card, because a
-         * webhook card would still report {@code webhook-submit}.
-         */
+        /** Deliberately inverted: Teams honours isEnabled. A bot card, as a webhook one reports webhook-submit. */
         @Test
         void isEnabledOnSubmitIsNotWarned() {
             AdaptiveCard card = card().actions(List.of(
@@ -179,12 +164,7 @@ class TeamsProfileValidatorTest {
     @Nested
     class SchemaVersion {
 
-        /**
-         * 1.6 belongs here, not below.
-         *
-         * <p>It sat in {@code atOrBelowTheCeilingIsFine} until 2026-09-01, when a tenant run showed
-         * a 1.6 card refused and returned as its {@code fallbackText}. The ceiling is 1.5.
-         */
+        /** Measured on a tenant: 1.6 is refused, so the ceiling is 1.5. */
         @Test
         void aboveWhatTeamsRendersIsWarned() {
             assertThat(WEBHOOK.validate(card().version("1.7").build()))
@@ -195,7 +175,6 @@ class TeamsProfileValidatorTest {
                     .containsExactly(TeamsProfileValidator.RULE_SCHEMA_VERSION);
         }
 
-        /** Issue messages are logged, and a card may come from someone else. */
         @Test
         void cardTextInAMessageCannotBreakALogLine() {
             AdaptiveCard card = card(Image.builder()
@@ -218,13 +197,11 @@ class TeamsProfileValidatorTest {
             assertThat(WEBHOOK.validate(card().version("0.9").build())).isEmpty();
         }
 
-        /** The schema types version as a free string, so an odd one is not the validator's business. */
         @Test
         void anUnparseableVersionIsLeftAlone() {
             assertThat(WEBHOOK.validate(card().version("latest").build())).isEmpty();
         }
 
-        /** A ShowCard's nested card has no version of its own to judge. */
         @Test
         void isOnlyCheckedOnTheOuterCard() {
             AdaptiveCard card = card().actions(List.of(ActionShowCard.builder()
@@ -357,15 +334,7 @@ class TeamsProfileValidatorTest {
                     .isEmpty();
         }
 
-        /**
-         * An error, not a warning, and the severity is the point.
-         *
-         * <p>Isolated on a live tenant on 2026-09-01. Two cards carried a media source with a
-         * mimeType — one on a supported host, one not — and both arrived; two carried none, on the
-         * same pair of hosts, and neither arrived. The host decides whether the media plays; the
-         * mimeType decides whether the message exists at all, and the webhook answers 202 either
-         * way. Nothing weaker than an error is honest about losing a notification.
-         */
+        /** An error, not a warning: without a mimeType the card is never posted. */
         @Test
         void aMissingMimeTypeIsAnError() {
             AdaptiveCard card = card(media("https://vimeo.com/508683403", null)).build();
@@ -376,7 +345,6 @@ class TeamsProfileValidatorTest {
                     .returns(TeamsProfileValidator.RULE_MEDIA_MIME_TYPE, ValidationIssue::rule);
         }
 
-        /** The host is only about playback, so it stays a warning even on an unsupported host. */
         @Test
         void anUnplayableHostStaysAdvisory() {
             AdaptiveCard card =
@@ -396,15 +364,6 @@ class TeamsProfileValidatorTest {
         assertThat(ValidationIssue.anyError(advisory)).isFalse();
     }
 
-    /**
-     * A fallback is rendered when the thing it hangs off cannot be, so it is card content and every
-     * rule applies inside it.
-     *
-     * <p>Unchecked before 2026-08-28: while a fallback was an opaque JSON value neither the
-     * validator nor {@code ModelCoverageTest} could see into it. Typing it made the gap visible,
-     * and each union declaring its members' shared accessor made it reachable without an
-     * instanceof chain over all twenty-two owners.
-     */
     @Nested
     class Fallbacks {
 
@@ -457,7 +416,6 @@ class TeamsProfileValidatorTest {
                     .returns("body[0].columns[0].fallback.items[0].actions[0]", ValidationIssue::path);
         }
 
-        /** An ImageSet's images used to go straight to the image rules, skipping their fallbacks. */
         @Test
         void anImageInsideAnImageSetHasItsFallbackWalked() {
             AdaptiveCard card = card(ImageSet.builder()
@@ -494,7 +452,6 @@ class TeamsProfileValidatorTest {
                     .returns("body[0].fallback.fallback.actions[0]", ValidationIssue::path);
         }
 
-        /** Drop carries nothing to descend into, and must not be mistaken for a replacement. */
         @Test
         void dropIsNotDescendedInto() {
             AdaptiveCard card = card(TextBlock.builder()

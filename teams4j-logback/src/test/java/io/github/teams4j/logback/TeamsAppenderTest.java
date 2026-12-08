@@ -24,7 +24,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Configured from XML, as an application would: the property names are part of what is tested. */
 class TeamsAppenderTest {
 
     private static final String PATH = "/workflows/abc/triggers/manual/paths/invoke";
@@ -35,7 +34,6 @@ class TeamsAppenderTest {
 
     @BeforeEach
     void startServer() {
-        // LoggerFactory does this for an application's context.
         context.setMDCAdapter(mdc);
         server = new WireMockServer(WireMockConfiguration.options().dynamicPort());
         server.start();

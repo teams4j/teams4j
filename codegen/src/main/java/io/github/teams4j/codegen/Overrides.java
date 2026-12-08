@@ -13,13 +13,7 @@ import java.util.Set;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/**
- * Configuration that absorbs the schema's exceptions.
- *
- * <p>Generalising the generator over every corner of the schema makes its complexity explode,
- * so anything the rules cannot handle is recorded here as data. Moving to Adaptive
- * Cards 1.7 should mean editing this file rather than the generator.
- */
+/** Schema exceptions the generator's rules cannot handle, recorded as data. */
 record Overrides(
         Set<String> allowlist,
         Set<String> excludedTypes,
@@ -34,10 +28,6 @@ record Overrides(
         Map<String, List<String>> dslPositional,
         Map<String, Map<String, String>> dslDefaults) {
 
-    /**
-     * A sealed interface the schema knows nothing about, layered over a hand-picked set of
-     * concrete types. See {@link Ir.Marker}.
-     */
     record Marker(String doc, List<String> members, String extendsUnion) {}
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -59,10 +49,7 @@ record Overrides(
                 nestedLiterals(root.path("dslDefaults")));
     }
 
-    /**
-     * An empty allowlist means generate every type. Generation was narrowed to about twenty types
-     * while the pipeline was brought up end to end; it has covered the whole schema since.
-     */
+    /** An empty allowlist means generate every type. */
     boolean includesAll() {
         return allowlist.isEmpty();
     }
@@ -82,31 +69,21 @@ record Overrides(
         return typePackages.getOrDefault(schemaName, "");
     }
 
-    /**
-     * The property a bare string collapses into for a "string or object" definition, or null.
-     * See {@link Ir.Type#stringShorthand()}.
-     */
+    /** The property a bare string collapses into, or null. */
     String shorthandProperty(String typeName) {
         return stringShorthand.get(typeName);
     }
 
-    /**
-     * Whether a type outside every union should still have its {@code type} filled in by the
-     * builder. See {@link Ir.Type#authorsDiscriminator()}.
-     */
+    /** Whether the builder fills in {@code type} for a type outside every union. */
     boolean authorsDiscriminator(String typeName) {
         return authorsDiscriminator.contains(typeName);
     }
 
-    /**
-     * The properties a DSL's positional shorthand takes, or null to derive them from the schema.
-     * See {@link Ir.Type#positionalProps()}.
-     */
+    /** Null means derive them from the schema. */
     List<String> dslPositional(String typeName) {
         return dslPositional.get(typeName);
     }
 
-    /** Kotlin literals the positional form also sets. See {@link Ir.Type#positionalDefaults()}. */
     Map<String, String> dslDefaults(String typeName) {
         return dslDefaults.getOrDefault(typeName, Map.of());
     }
@@ -121,15 +98,8 @@ record Overrides(
     }
 
     /**
-     * The type to use for an {@code anyOf} of several branches, keyed by the branches themselves.
-     *
-     * <p>Keyed by shape rather than by owning type, because the shape is what the decision is
-     * about: {@code ImplementationsOf.Element|FallbackOption} means the same thing in all nineteen
-     * places the schema writes it. One entry settles them all, and a property of that shape in a
-     * later schema is settled already rather than silently becoming an open value.
-     *
-     * @param signature the branches, in schema order, joined by {@code |}; a branch is its
-     *     definition name if it is a {@code $ref}, otherwise its JSON type
+     * The type for an {@code anyOf}, keyed by its branches in schema order joined by {@code |}: a
+     * {@code $ref}'s definition name, otherwise the JSON type.
      */
     String anyOfType(String signature) {
         return anyOfTypes.get(signature);
@@ -203,10 +173,7 @@ record Overrides(
         return out;
     }
 
-    /**
-     * Entries that name something the schema does not contain. Without this check, a schema upgrade
-     * would silently turn overrides into dead configuration.
-     */
+    /** Entries naming something the schema does not contain. */
     List<String> staleEntries(Set<String> knownTypes) {
         List<String> stale = new ArrayList<>();
         allowlist.stream().filter(n -> !knownTypes.contains(n)).forEach(n -> stale.add("allowlist: " + n));

@@ -4,18 +4,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.ThreadContext;
 
-/**
- * An error in the log becomes a card in the channel, with no teams4j code in the application.
- *
- * <pre>
- *   export TEAMS_WEBHOOK_URL='https://...'
- *   ./gradlew :log4j2:run
- * </pre>
- *
- * <p>One card arrives: the three failures share a message template, so the second and third are
- * repeats of the first and stay quiet for the suppression window. Log4j's own
- * shutdown hook drains the appender's queue on exit.
- */
 public final class FailingJob {
 
     private static final Logger log = LogManager.getLogger(FailingJob.class);

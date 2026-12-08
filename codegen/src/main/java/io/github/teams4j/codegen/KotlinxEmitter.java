@@ -9,28 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Emits a kotlinx.serialization binding for the model.
- *
- * <p>kotlinx.serialization binds a Kotlin class by generating code at compile time, which a Java
- * record in another module never gets. So the binding is written out here from the same IR — the
- * point of having an IR that knows nothing about any JSON library.
- *
- * <p>A {@code toJson}/{@code fromJson} pair per type over {@code kotlinx.serialization.json}'s
- * tree, wrapped into a {@code KSerializer} by the hand-written {@code CardSerializer}.
- * Encoder-driven serializers would be conventional and markedly worse here: the awkward parts of
- * this schema are all "object or bare string", a question about a tree rather than about a stream
- * of encoder calls.
- *
- * <p>The Jackson binding gets its three lenient-reading rules from mapper settings; kotlinx has no
- * equivalent switch for two of them, so they are written into the emitted code:
- *
- * <ul>
- *   <li>unknown properties are ignored — only known keys are ever read
- *   <li>an unrecognised enum value reads as null rather than failing
- *   <li>enum values match case-insensitively
- * </ul>
- */
+/** Emits a kotlinx.serialization binding: a {@code toJson}/{@code fromJson} pair per type over the JSON tree. */
 final class KotlinxEmitter {
 
     private static final String PACKAGE = "io.github.teams4j.cards.kotlinx";
@@ -38,10 +17,8 @@ final class KotlinxEmitter {
     private final String schemaVersion;
     private final String modelPackage;
 
-    /** Schema name to Java type name, for referring to another type's serializer. */
     private final Map<String, String> javaNames = new LinkedHashMap<>();
 
-    /** Schema name to what kind of thing it is, which decides how a reference to it is emitted. */
     private final Map<String, Kind> kinds = new LinkedHashMap<>();
 
     /** Types that also accept a bare string, and the property it collapses into. */
@@ -151,7 +128,6 @@ final class KotlinxEmitter {
                     .append(name)
                     .append("\") {\n\n");
 
-            // ---- toJson
             out.append("    override fun toJson(value: ").append(name).append("): JsonElement = buildJsonObject {\n");
             for (Ir.Prop p : t.props()) {
                 out.append("        value.")
@@ -164,7 +140,6 @@ final class KotlinxEmitter {
             }
             out.append("    }\n\n");
 
-            // ---- fromJson
             out.append("    override fun fromJson(element: JsonElement): ")
                     .append(name)
                     .append("? {\n");
@@ -186,21 +161,12 @@ final class KotlinxEmitter {
         return out.toString();
     }
 
-    /**
-     * A JSON literal as Kotlin has to spell it.
-     *
-     * <p>{@code $} opens a string template, and the schema has a {@code $schema} property, so an
-     * unescaped name compiles to a reference to a variable that does not exist.
-     */
+    /** Escapes {@code $} too: it opens a Kotlin string template. */
     private static String kotlinString(String value) {
         return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$");
     }
 
-    /**
-     * A Java name as Kotlin has to spell it. The schema has a {@code $schema} property and
-     * {@code $} opens a string template; other names collide with hard keywords. Backticking by
-     * rule beats keeping a list of the names that happen to need it today.
-     */
+    /** Backticks any name that is not a bare Kotlin identifier, such as {@code $schema} or a hard keyword. */
     private static String kotlinName(String javaName) {
         boolean plain = javaName.chars().allMatch(c -> Character.isLetterOrDigit(c) || c == '_');
         return plain && !KOTLIN_KEYWORDS.contains(javaName) ? javaName : "`" + javaName + "`";
@@ -272,14 +238,10 @@ final class KotlinxEmitter {
                     .append(memberName)
                     .append("Serializer.toJson(value)\n");
         }
-        // No `else`: the union is a sealed interface, so this `when` is exhaustive and Kotlin says
-        // so. Leaving the branch in would not merely be dead code -- it would turn "the emitter
-        // gained a member and this serializer did not" from a compile error into a card that
-        // silently serialises to null.
+        // No `else`: the `when` over the sealed union must stay exhaustive, so a new member fails to compile.
         out.append("    }\n\n");
 
-        // A union whose members accept the bare-string form has to accept it here too, the way the
-        // Jackson binding's defaultImpl does.
+        // Mirrors the Jackson binding's defaultImpl.
         String shorthandMember =
                 members.stream().filter(shorthands::containsKey).findFirst().orElse(null);
 
@@ -309,8 +271,6 @@ final class KotlinxEmitter {
                     .append(javaNames.get(member))
                     .append("Serializer.fromJson(element)\n");
         }
-        // A missing type is what Jackson's defaultImpl decides: the shorthand member if there is
-        // one, otherwise a refusal. Dropping the element instead lost it silently.
         if (shorthandMember != null) {
             out.append("            null -> ")
                     .append(javaNames.get(shorthandMember))
@@ -321,9 +281,7 @@ final class KotlinxEmitter {
                     .append(name)
                     .append(" is one of ${byType.keys}\",\n            )\n");
         }
-        // Refused rather than skipped, as the Jackson binding does. Reading it as an absence
-        // would be the more forgiving choice and the wrong one: the bindings have to mean the same
-        // thing by a card, and an unknown element type is settled as unsupported.
+        // Refused rather than skipped, to match the Jackson binding.
         out.append("            else -> throw SerializationException(\n");
         out.append("                \"${quoted(type)} is not a ")
                 .append(name)

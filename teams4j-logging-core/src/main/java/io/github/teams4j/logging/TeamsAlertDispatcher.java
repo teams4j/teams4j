@@ -20,15 +20,9 @@ import io.github.teams4j.webhook.PayloadTooLargeException;
 import io.github.teams4j.webhook.WorkflowsWebhookClient;
 
 /**
- * Takes log events from an appender and posts them to a Teams channel from a thread of its own, so
- * logging never waits on the network.
- *
- * <ul>
- *   <li>events like one sent within the suppression window are counted, not sent
- *   <li>a full queue drops the event, and the next card says how many were lost
- *   <li>the webhook client paces, retries and checks the size limit as it does for any card
- *   <li>events logged by teams4j itself are ignored, so a failing send cannot feed itself
- * </ul>
+ * Posts log events to a Teams channel from a thread of its own, so logging never waits on the
+ * network. Repeats within the suppression window and events past a full queue are counted, not
+ * sent; events logged by teams4j itself are ignored.
  */
 public final class TeamsAlertDispatcher implements AutoCloseable {
 
@@ -110,7 +104,6 @@ public final class TeamsAlertDispatcher implements AutoCloseable {
         return true;
     }
 
-    /** A long text by its start, length and hash: the key outlives the event. */
     private static String bounded(String s) {
         return s.length() <= MAX_KEY_CHARS
                 ? s
@@ -159,8 +152,7 @@ public final class TeamsAlertDispatcher implements AutoCloseable {
                 client.send(AlertCard.of(pending.alert, title, pending.repeats, lost, maxStackLines, true));
             }
         } catch (Throwable e) {
-            // An Error too: a dead worker would lose every later event without a word.
-            // Counted with the dropped, so the next card that does arrive says something was lost.
+            // An Error too: a dead worker would silently lose every later event.
             dropped.addAndGet(lost + 1);
             try {
                 onFailure.accept("teams4j: a log event could not be posted to Teams", e);
@@ -214,10 +206,7 @@ public final class TeamsAlertDispatcher implements AutoCloseable {
             return this;
         }
 
-        /**
-         * How long events with the same level, logger and message template stay quiet after one
-         * was sent. Defaults to one minute; zero sends every event.
-         */
+        /** How long repeats of an event stay quiet. Defaults to one minute; zero sends every event. */
         public Builder suppressWindow(Duration suppressWindow) {
             if (suppressWindow.isNegative()) {
                 throw new IllegalArgumentException("suppressWindow must not be negative");

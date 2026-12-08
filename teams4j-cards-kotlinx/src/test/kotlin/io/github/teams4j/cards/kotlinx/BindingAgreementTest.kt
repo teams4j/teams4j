@@ -10,22 +10,10 @@ import java.nio.file.Path
 import kotlin.streams.asSequence
 import io.github.teams4j.cards.jackson2.CardJson as JacksonCardJson
 
-/**
- * Runs the official samples through both bindings and checks they agree.
- *
- * Two bindings of one model are only worth having if they mean the same thing by a card, and the
- * way that stops being true is quietly: a lenient rule stated as a mapper setting on one side and
- * as generated code on the other drifts with nothing to say so. Neither is checked against a
- * fixture here — they are checked against each other, over the 184 cards Jackson already
- * round-trips.
- *
- * The comparison is on the JSON each produces, not the objects: object equality would pass
- * trivially where both dropped the same property.
- */
+/** Compares the JSON each binding produces: object equality would pass where both dropped the same property. */
 class BindingAgreementTest {
     private val jackson = JacksonCardJson.mapper()
 
-    /** The vendored sample cards, off the classpath the Jackson binding's suite shares. */
     private fun samples(): List<String> {
         val dir =
             Path.of(
@@ -44,13 +32,7 @@ class BindingAgreementTest {
     private fun read(name: String): String =
         javaClass.getResourceAsStream("/samples/$name").use { checkNotNull(it).readBytes().decodeToString() }
 
-    /**
-     * What a binding made of a card: the JSON it produced, or the fact that it refused to read it.
-     *
-     * Refusals are compared as well as successes. Some samples carry a deliberately unknown element
-     * type, and this project settled that refusing those is correct; agreeing only where both
-     * succeed would let exactly that difference through.
-     */
+    /** Refusals are compared too: agreeing only where both succeed would hide a difference. */
     private sealed interface Outcome {
         data class Wrote(
             val json: String,
@@ -100,10 +82,6 @@ class BindingAgreementTest {
         ).isTrue()
     }
 
-    /**
-     * Property order is a binding's own business, so it is taken out first. What is checked is
-     * which properties survived and with what values.
-     */
     private fun normalise(json: String): String {
         val tree = CardJson.json.parseToJsonElement(json)
         return sortKeys(tree).toString()

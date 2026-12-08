@@ -17,7 +17,6 @@ import io.github.teams4j.cards.FallbackDrop;
 import io.github.teams4j.cards.FontWeight;
 import io.github.teams4j.cards.TextBlock;
 
-/** The shapes {@link CardsModule} binds by hand: an open value, a size, a fallback, an enum by name. */
 class CardsModuleTest {
 
     private static final ObjectMapper STRICT = CardJson.strictMapper();

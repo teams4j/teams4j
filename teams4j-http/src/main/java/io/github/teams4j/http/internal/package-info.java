@@ -1,9 +1,4 @@
-/**
- * Not API: shared by the teams4j modules and free to change in any release.
- *
- * <p> * Types in this package are null-marked: every type use is non-null unless it carries
- * {@link org.jspecify.annotations.Nullable}.
- */
+/** Not API: shared by the teams4j modules and free to change in any release. */
 @NullMarked
 package io.github.teams4j.http.internal;
 

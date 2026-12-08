@@ -6,20 +6,14 @@ import java.util.List;
 import java.util.ServiceLoader;
 import java.util.function.ToIntFunction;
 
-/**
- * The service lookup behind {@link CardWriter#discover()} and {@link JsonCodec#discover()}: one
- * rule for choosing among several registered bindings, so the two cannot drift.
- */
+/** One lookup rule for {@link CardWriter#discover()} and {@link JsonCodec#discover()}, so they cannot drift. */
 final class BindingLookup {
 
     private static final System.Logger LOG = System.getLogger(BindingLookup.class.getName());
 
     private BindingLookup() {}
 
-    /**
-     * @param setting the builder option that names a binding explicitly, for the messages
-     * @throws IllegalStateException if nothing is registered
-     */
+    /** {@code setting} names the builder option that picks a binding explicitly, for the messages. */
     static <T> T discover(Class<T> service, ClassLoader loader, ToIntFunction<T> priority, String setting) {
         List<T> found = new ArrayList<>();
         ServiceLoader.load(service, loader).forEach(found::add);

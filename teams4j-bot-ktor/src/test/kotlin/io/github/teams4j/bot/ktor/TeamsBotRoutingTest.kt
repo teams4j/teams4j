@@ -24,7 +24,6 @@ import java.net.URI
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
-/** The route end to end in Ktor's test engine, with real tokens and the kotlinx binding only. */
 class TeamsBotRoutingTest {
     private val appId = "app-id"
     private val serviceUrl = "https://smba.trafficmanager.net/apac/"

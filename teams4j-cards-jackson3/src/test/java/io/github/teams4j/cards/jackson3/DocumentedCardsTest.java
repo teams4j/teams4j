@@ -27,13 +27,7 @@ import io.github.teams4j.cards.TextBlock;
 import io.github.teams4j.cards.dsl.Actions;
 import io.github.teams4j.cards.dsl.Cards;
 
-/**
- * Pins the JSON each DSL shape produces. The docs site includes each {@code #region} next to its
- * golden file, so renaming one breaks the docs build; the Kotlin DSL has a sibling test against the
- * same files.
- *
- * <p>Read-only here: the files belong to the Jackson 2 binding, which rewrites them.
- */
+/** The docs site includes each {@code #region} by name; renaming one breaks the docs build. */
 class DocumentedCardsTest {
 
     private static final Path GOLDEN_DIR = Path.of("../teams4j-cards-jackson2/src/test/resources/golden");
@@ -41,7 +35,6 @@ class DocumentedCardsTest {
     private static final ObjectWriter WRITER = CardJson.strictMapper().writerWithDefaultPrettyPrinter();
     private static final ObjectMapper MAPPER = CardJson.strictMapper();
 
-    /** Each case is a name and the card the DSL is expected to produce for it. */
     private static Map<String, Supplier<AdaptiveCard>> cases() {
         return Map.of(
                 "deploy-failure", DocumentedCardsTest::deployFailure,
@@ -60,7 +53,6 @@ class DocumentedCardsTest {
                         e.getKey(), () -> check(e.getKey(), e.getValue().get())));
     }
 
-    /** A golden file that no case claims is a leftover, and would otherwise never be noticed. */
     @TestFactory
     Stream<DynamicTest> hasNoOrphanedGoldenFiles() throws IOException {
         try (Stream<Path> files = Files.list(GOLDEN_DIR)) {
@@ -88,11 +80,9 @@ class DocumentedCardsTest {
             fail("no golden file " + file + "; rerun with -PgoldenUpdate=true to create it");
         }
         assertThat(actual).isEqualTo(Files.readString(file));
-        // A snapshot is only worth having if it is a card the model can read back.
         assertThat(MAPPER.readValue(actual, AdaptiveCard.class)).isEqualTo(card);
     }
 
-    /** The shape the cookbook leads with. */
     private static AdaptiveCard deployFailure() {
         // #region deploy-failure
         return Cards.webhookCard()
@@ -129,7 +119,6 @@ class DocumentedCardsTest {
         // #endregion show-card-nested
     }
 
-    /** Action.Submit needs a bot, so it is reachable only from a general card. */
     private static AdaptiveCard submitWithData() {
         // #region submit-with-data
         return Cards.card()
@@ -155,7 +144,6 @@ class DocumentedCardsTest {
         // #endregion toggle-visibility
     }
 
-    /** What the DSL does not surface still has to be reachable, and to serialise unchanged. */
     private static AdaptiveCard escapeHatches() {
         // #region escape-hatches
         return Cards.card()

@@ -13,13 +13,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/**
- * The value types that stand where a JSON library's own type used to.
- *
- * <p>That this test lives in <em>this</em> module is the point of it: {@code teams4j-cards} has no
- * runtime dependency at all, so a suite that builds and inspects cards here is a standing check
- * that the model needs no binding. JSON is tested where the binding lives.
- */
 class ModelValueTypesTest {
 
     @Nested
@@ -57,7 +50,6 @@ class ModelValueTypesTest {
             assertThat(converted.entries().keySet()).containsExactly("z", "a", "m");
         }
 
-        /** A number keeps the form it was written in, which is what round-tripping a card needs. */
         @Test
         void aWholeNumberDoesNotBecomeADecimalOne() {
             assertThat(CardValue.ofJava(3)).isEqualTo(new CardValue.Num(new BigDecimal("3")));
@@ -89,7 +81,6 @@ class ModelValueTypesTest {
             assertThat(CardValue.ofJava(value)).isSameAs(value);
         }
 
-        /** Turning an arbitrary object into JSON is a binding's decision, so it is refused here. */
         @Test
         void anArbitraryObjectIsRefusedWithSomethingToDoAboutIt() {
             assertThatThrownBy(() -> CardValue.ofJava(new Object()))
@@ -123,7 +114,6 @@ class ModelValueTypesTest {
     @Nested
     class Dimensions {
 
-        /** The two wire forms stay apart: a card saying {@code 2} does not become one saying "2". */
         @Test
         void aNumberAndAStringAreNotTheSameWidth() {
             assertThat(Dimension.of(2)).isNotEqualTo(Dimension.of("2"));
@@ -148,7 +138,6 @@ class ModelValueTypesTest {
     @Nested
     class Fallbacks {
 
-        /** One value serves all three positions, because the schema's option is one string. */
         @Test
         void dropIsTheSameValueWhereverItStands() {
             ElementFallback element = FallbackDrop.DROP;
@@ -169,10 +158,7 @@ class ModelValueTypesTest {
             assertThat(((ElementFallback.Replacement) fallback).element()).isSameAs(replacement);
         }
 
-        /**
-         * Compiled at 21, so the switch is exhaustive: the point of a closed pair is that a reader
-         * cannot forget the drop case, and this is what checks that it stays closed.
-         */
+        /** Stops compiling if the fallback pair is no longer closed. */
         @Test
         void thereAreExactlyTwoCases() {
             List<ElementFallback> fallbacks = List.of(

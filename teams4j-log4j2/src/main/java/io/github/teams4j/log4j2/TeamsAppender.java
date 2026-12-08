@@ -31,10 +31,8 @@ import io.github.teams4j.logging.TeamsAlertDispatcher;
  * <Teams name="TEAMS" url="${env:TEAMS_WEBHOOK_URL}" title="orders-api"/>
  * }</pre>
  *
- * <p>Sends {@code ERROR} and above unless {@code threshold} says otherwise. {@code append} only
- * queues: a thread of the appender's own does the sending, repeats of an event are suppressed for
- * {@code suppressWindowMillis}, and a full queue drops events and reports how many on the next
- * card. Stopping waits up to {@code shutdownTimeoutMillis} for the queue to drain.
+ * <p>Sends {@code ERROR} and above by default. {@code append} only queues: a thread of the appender's
+ * own sends, repeats are suppressed, and a full queue drops events.
  */
 @Plugin(name = "Teams", category = Core.CATEGORY_NAME, elementType = Appender.ELEMENT_TYPE)
 public final class TeamsAppender extends AbstractAppender {

@@ -23,7 +23,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Against a stubbed webhook. {@code close} drains the queue, so each test asserts after it. */
 class TeamsAlertDispatcherTest {
 
     private static final String PATH = "/workflows/abc/triggers/manual/paths/invoke";
@@ -63,7 +62,6 @@ class TeamsAlertDispatcherTest {
                 Map.of());
     }
 
-    /** The suppression key outlives the event, so it holds a prefix and a hash, not the message. */
     @Test
     void longMessagesAreStillToldApartAndSuppressed() {
         TeamsAlertDispatcher dispatcher = stubbed().build();
@@ -154,7 +152,6 @@ class TeamsAlertDispatcherTest {
         assertThat(failures).hasSize(1);
     }
 
-    /** The worker is the appender: if a failure ends it, every later event is lost without a word. */
     @Test
     void theWorkerOutlivesAnErrorFromAFailedSend() {
         server.stubFor(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(400)));

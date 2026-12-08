@@ -19,18 +19,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.URI
 
-/**
- * The point of the binding split, stated as a test.
- *
- * This module declares `teams4j-cards-kotlinx` and no Jackson binding, so a card reaches Teams
- * through kotlinx.serialization: the client writes the envelope and hands the card to whatever
- * [CardWriter] the classpath supplies.
- *
- * The absence of Jackson is *not* asserted here and cannot be — WireMock drags jackson-databind
- * onto every test classpath it touches. The runtime graph is what ships, so it is checked in the
- * build instead (`forbiddenRuntimeGroups`). Jackson being loadable changes nothing below, because
- * a binding is found by service registration and WireMock registers none.
- */
+/** Jackson's absence is asserted by the build, not here: WireMock brings it onto this classpath. */
 class NoJacksonTest {
     private lateinit var server: WireMockServer
 
@@ -89,10 +78,6 @@ class NoJacksonTest {
         )
     }
 
-    /**
-     * The size check counts the bytes that actually go out, so it has to count what this binding
-     * produced. Serialising through the client rather than the binding is what makes that true.
-     */
     @Test
     fun `serialise goes through the kotlinx binding`() {
         val json = webhook().serialise(WebhookMessage.of(Cards.webhookCard().text("hi").build()))

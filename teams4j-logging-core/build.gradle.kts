@@ -9,7 +9,6 @@ description = "What the teams4j log appenders share: queueing, suppression and t
 dependencies {
     implementation(project(":teams4j-webhook"))
 
-    // Only to check the hand-written card JSON against a real binding.
     testImplementation(project(":teams4j-cards-jackson2"))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
@@ -18,7 +17,6 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// An appender must work with one dependency, so the alert card is written without a JSON binding.
 forbiddenRuntimeDependencies {
     groups.set(setOf("com.fasterxml.jackson", "tools.jackson", "org.jetbrains.kotlin", "org.jetbrains.kotlinx"))
 }

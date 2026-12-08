@@ -42,58 +42,17 @@ import io.github.teams4j.webhook.internal.EnvelopeWriter;
 import io.github.teams4j.webhook.internal.TokenBucket;
 
 /**
- * Posts Adaptive Cards to a Microsoft Teams Workflows webhook.
+ * Posts Adaptive Cards to a Microsoft Teams Workflows webhook, with validation, a size check, pacing and retries.
  *
- * <pre>{@code
- * WorkflowsWebhookClient client = WorkflowsWebhookClient.create(webhookUrl);
- *
- * client.send(Cards.webhookCard()
- *         .text("Deploy failed", t -> t.weight(FontWeight.BOLDER).color(Colors.ATTENTION))
- *         .facts(f -> f.add("Service", "api").add("Commit", sha))
- *         .openUrl("View logs", logUrl));
- * }</pre>
- *
- * <p>Everything the webhook enforces is handled before or around the request:
- *
- * <ul>
- *   <li>the card is checked against the Teams profile, and an error refuses the send
- *   <li>the message is measured against the 28 KB limit before it leaves
- *   <li>requests are paced so the four-per-second limit is not reached
- *   <li>429 and 5xx are retried with backoff, honouring {@code Retry-After}
- * </ul>
- *
- * <p>No third-party runtime dependency: HTTP goes through {@link HttpTransport}, by default the
- * JDK's {@link HttpClient}, and the JSON binding is the consumer's to choose. Put
- * a binding ({@code teams4j-cards-jackson3}, {@code -jackson2} or {@code -kotlinx}) on the classpath and
- * {@link CardWriter#discover()} finds it, or name one with {@link Builder#cardWriter(CardWriter)}.
- * With neither, the client fails at construction naming the artifacts to add, rather than at the
- * first send.
- *
- * <p>{@link #send(AdaptiveCard)} blocks; {@link #sendAsync(AdaptiveCard)} does the same work
- * without holding a thread, waiting on a scheduler. Both run off the same {@link RetryPolicy} and
- * the same limiter, so they decide alike; only the waiting differs.
- *
- * <p>Prefer the blocking form: on a virtual thread none of what it waits for costs a carrier.
- * Measured on Java 21 under a one-carrier scheduler — the pacing and backoff sleeps unmount
- * (JEP 444), the limiter computes rather than blocks, and waiting on the JDK client's response
- * unmounts over TLS as well as plain http. Eight concurrent sends against a 300ms endpoint finished
- * in about 300ms on one carrier, with no {@code jdk.VirtualThreadPinned} event. {@code sendAsync} is
- * for callers with no virtual thread to spend — a coroutine, or a WebFlux event loop.
- *
- * <p>Immutable and safe to share, and sharing is the point: the rate limiter lives on the instance,
- * so a client per call paces nothing. It paces blocking and asynchronous sends against each other.
+ * <p>Needs a {@link CardWriter} binding on the classpath or from {@link Builder#cardWriter(CardWriter)}; construction
+ * fails without one. Immutable and thread-safe; share one instance, since the rate limiter lives on it.
  */
 public final class WorkflowsWebhookClient {
 
     private static final System.Logger LOG = System.getLogger(WorkflowsWebhookClient.class.getName());
 
-    /** A webhook answers in a line or two; the remote end must not choose how much the caller buffers. */
     private static final long MAX_RESPONSE_BYTES = 64 * 1024;
 
-    /**
-     * Hosts of the Microsoft 365 connector webhooks retired in May 2026. A caller pointing at one
-     * has an old URL, and would otherwise see only an opaque HTTP error at send time.
-     */
     private static final List<String> RETIRED_CONNECTOR_HOSTS =
             List.of("webhook.office.com", "outlook.office.com", "outlook.office365.com");
 
@@ -151,7 +110,7 @@ public final class WorkflowsWebhookClient {
     }
 
     /**
-     * Starts configuring a client for a URL held as text, as configuration holds it.
+     * Starts configuring a client for a URL held as text.
      *
      * @throws IllegalArgumentException if the text is not a URI; the message does not quote it
      */
@@ -172,11 +131,7 @@ public final class WorkflowsWebhookClient {
         return url;
     }
 
-    /**
-     * Builds and sends a card. Takes the builder rather than the card so the action restriction is
-     * still in force here: a {@link CardBuilder} of {@link WebhookAction} cannot have been handed
-     * an {@code Action.Submit}. Nested actions remain the validator's to catch.
-     */
+    /** Builds and sends a card. */
     public WebhookResponse send(CardBuilder<WebhookAction> card) {
         return send(Objects.requireNonNull(card, "card").build());
     }
@@ -193,7 +148,7 @@ public final class WorkflowsWebhookClient {
         return post(serialise(message));
     }
 
-    /** Builds and sends a card without blocking. The builder overload as in {@link #send(CardBuilder)}. */
+    /** Builds and sends a card without blocking. */
     public CompletableFuture<WebhookResponse> sendAsync(CardBuilder<WebhookAction> card) {
         return sendAsync(Objects.requireNonNull(card, "card").build());
     }
@@ -204,19 +159,8 @@ public final class WorkflowsWebhookClient {
     }
 
     /**
-     * Sends an already-built envelope without blocking: the same rules and the same outcome as
-     * {@link #send(WebhookMessage)}, with no thread held while waiting.
-     *
-     * <p>Every failure arrives through the future, the ones raised before the request leaves
-     * included, so a caller handling {@link CompletableFuture#exceptionally} needs no {@code try}.
-     * The exception is a null argument, which is a bug and throws where it is made.
-     *
-     * <p>Cancelling the future stops the retry loop and cancels what it is waiting on, a request in
-     * flight included; one already delivered stays delivered.
-     *
-     * <p>Continuations run on whichever thread completed the send — the transport's, or the
-     * scheduler that timed the last wait. Neither is yours to occupy, so hand real work to an
-     * executor with the {@code *Async} forms.
+     * Sends an already-built envelope without blocking. Every failure but a null argument arrives through the future;
+     * cancelling the future cancels the send. Continuations run on the transport's or the scheduler's thread.
      */
     public CompletableFuture<WebhookResponse> sendAsync(WebhookMessage message) {
         Objects.requireNonNull(message, "message");
@@ -230,10 +174,7 @@ public final class WorkflowsWebhookClient {
         return postAsync(body);
     }
 
-    /**
-     * Serialises a message the way {@link #send} would, without sending it — for measuring against
-     * {@link TeamsLimits#WEBHOOK_MAX_PAYLOAD_BYTES} ahead of time, or asserting on the exact bytes.
-     */
+    /** Serialises a message the way {@link #send} would, without sending it. */
     public String serialise(WebhookMessage message) {
         return envelopeWriter.write(Objects.requireNonNull(message, "message"));
     }
@@ -277,11 +218,6 @@ public final class WorkflowsWebhookClient {
         }
     }
 
-    /**
-     * The blocking driver loop: wait, send, ask the policy, act. The asking is
-     * {@link RetryPolicy#decide}, which {@link AsyncSend} calls too; only the waiting is written
-     * twice, because only the waiting differs.
-     */
     private WebhookResponse post(String body) {
         HttpExchange.Request request = request(measured(body));
 
@@ -320,12 +256,7 @@ public final class WorkflowsWebhookClient {
         }
     }
 
-    /**
-     * One attempt on the blocking path: the transport's future, waited on. {@code get} rather than
-     * {@code join} so an interrupt is honoured, and the request in flight is cancelled with it.
-     * Only an {@link IOException} comes out as such, for the retry decision; a runtime failure of
-     * the transport is rethrown as it is, and any other checked cause ends the send.
-     */
+    /** {@code get} rather than {@code join}, so an interrupt is honoured and cancels the request in flight. */
     private HttpExchange.Response exchange(HttpExchange.Request request, int attempt) throws IOException {
         CompletableFuture<HttpExchange.Response> inFlight = transport.send(request);
         try {
@@ -356,7 +287,6 @@ public final class WorkflowsWebhookClient {
         return new AsyncSend(request(payload)).start();
     }
 
-    /** The body, refused here rather than at the far end if its UTF-8 form is over the limit. */
     private String measured(String body) {
         int size = body.getBytes(StandardCharsets.UTF_8).length;
         if (size > maxPayloadBytes) {
@@ -366,33 +296,20 @@ public final class WorkflowsWebhookClient {
     }
 
     private HttpExchange.Request request(String payload) {
-        // No charset parameter: application/json has none registered, and RFC 8259 already
-        // requires the UTF-8 the transport encodes the body as.
+        // No charset parameter: application/json has none registered.
         return new HttpExchange.Request(
                 "POST", url, Map.of("Content-Type", "application/json"), payload, requestTimeout);
     }
 
-    /**
-     * The asynchronous driver loop. One instance per send, so the request and the stage being
-     * waited on belong to that send. The decisions live in {@link RetryPolicy}, shared with
-     * {@link #post}; what is here is the waiting, on a scheduler instead of a thread.
-     *
-     * <p>Bounded by {@link RetryPolicy#maxAttempts()} like the blocking loop, which matters more
-     * than it looks: with an immediate scheduler the continuations nest, so an unbounded loop would
-     * be unbounded recursion. That is java-slack-sdk
-     * <a href="https://github.com/slackapi/java-slack-sdk/issues/1273">#1273</a>, where the
-     * asynchronous path re-queued a throttled request without counting it as an attempt.
-     */
+    /** The asynchronous driver loop, one instance per send. */
     private final class AsyncSend {
 
         private final HttpExchange.Request request;
         private final CompletableFuture<WebhookResponse> result = new CompletableFuture<>();
 
-        /** Whatever is being waited on, so cancelling the result can cancel that too. */
         private final AtomicReference<@Nullable CompletableFuture<?>> waitingOn = new AtomicReference<>();
 
-        // The future `whenComplete` derives is dropped on purpose: this listener runs only once
-        // `result` has completed, and all it does is cancel whatever that completion orphaned.
+        // The derived future is dropped on purpose: the listener only cancels what completion orphaned.
         @SuppressWarnings("FutureReturnValueIgnored")
         AsyncSend(HttpExchange.Request request) {
             this.request = request;
@@ -416,7 +333,6 @@ public final class WorkflowsWebhookClient {
             try {
                 pace = rateLimitDelay();
             } catch (RuntimeException e) {
-                // FAIL_FAST refusing the send: thrown on the blocking path, the outcome here.
                 result.completeExceptionally(e);
                 return;
             }
@@ -452,7 +368,6 @@ public final class WorkflowsWebhookClient {
         private void onFailure(int attempt, @Nullable Throwable failure) {
             Throwable cause = unwrap(failure);
             if (!(cause instanceof IOException io)) {
-                // The blocking path retries IOException and lets everything else out untouched.
                 result.completeExceptionally(cause);
                 return;
             }
@@ -470,11 +385,9 @@ public final class WorkflowsWebhookClient {
             }
         }
 
-        /** Runs {@code next} once the delay has passed, unless the send ended in the meantime. */
         private void waitThen(Duration wait, Runnable next) {
             waitOn(delay(wait), (ignored, failure) -> {
                 if (failure != null) {
-                    // The scheduler failed; the policy has no opinion about that.
                     result.completeExceptionally(unwrap(failure));
                 } else {
                     next.run();
@@ -482,22 +395,12 @@ public final class WorkflowsWebhookClient {
             });
         }
 
-        /**
-         * Runs {@code next} when {@code stage} settles, unless the send has already ended.
-         *
-         * <p>The future {@code whenComplete} derives is dropped, which is safe only because the
-         * catch below makes it carry nothing: {@code next} drives the retry loop, and a runtime
-         * exception escaping it -- from the retry policy, or from the transport refusing a
-         * request outright -- would otherwise complete that dropped future and leave {@code result}
-         * pending for ever, hanging the caller with no error to see. Completing {@code result} is
-         * the same answer {@link #attempt} already gives when the rate limiter refuses.
-         */
+        /** The catch stops an exception from {@code next} vanishing into the dropped future and hanging the caller. */
         @SuppressWarnings("FutureReturnValueIgnored")
         private <T> void waitOn(CompletableFuture<T> stage, BiConsumer<@Nullable T, @Nullable Throwable> next) {
             waitingOn.set(stage);
             if (result.isDone()) {
-                // Cancelled between the constructor's listener and this set, so it never saw
-                // this stage. Nobody else will cancel it.
+                // Cancelled before this set, so the constructor's listener never saw this stage.
                 stage.cancel(true);
                 return;
             }
@@ -514,15 +417,11 @@ public final class WorkflowsWebhookClient {
         }
     }
 
-    /**
-     * A timed-out POST may have been delivered, so repeating it could post the card twice; an
-     * oversized response would come back the same.
-     */
+    /** A timed-out POST may have been delivered; retrying could post the card twice. */
     private static boolean retryable(IOException e) {
         return !(e instanceof HttpTimeoutException) && !(e instanceof ResponseTooLargeException);
     }
 
-    /** Strips the {@link CompletionException} the future machinery wraps a cause in. */
     private static Throwable unwrap(@Nullable Throwable failure) {
         if (failure == null) {
             return new IOException("the webhook request produced neither a response nor a failure");
@@ -531,11 +430,6 @@ public final class WorkflowsWebhookClient {
         return failure instanceof CompletionException && cause != null ? cause : failure;
     }
 
-    /**
-     * How long the limiter says to wait before an attempt.
-     *
-     * @throws WebhookRateLimitException in {@link RateLimitMode#FAIL_FAST}, when the wait is not zero
-     */
     private Duration rateLimitDelay() {
         return switch (rateLimitMode) {
             case OFF -> Duration.ZERO;
@@ -569,13 +463,11 @@ public final class WorkflowsWebhookClient {
         return delayer.delay(duration);
     }
 
-    /** Indirection so tests do not spend real time waiting. */
     @FunctionalInterface
     interface Sleeper {
         void sleep(Duration duration) throws InterruptedException;
     }
 
-    /** The same for the asynchronous path, where waiting is a future rather than a blocked thread. */
     @FunctionalInterface
     interface Delayer {
         CompletableFuture<Void> delay(Duration duration);
@@ -585,8 +477,6 @@ public final class WorkflowsWebhookClient {
     public static final class Builder {
 
         private final URI url;
-        // Unset until build() substitutes the default; both setters reject null, so null here
-        // means "not configured" and nothing else.
         private @Nullable HttpTransport transport;
         private @Nullable CardWriter cardWriter;
         private ValidationMode validationMode = ValidationMode.ENFORCE;
@@ -603,7 +493,6 @@ public final class WorkflowsWebhookClient {
         private DoubleSupplier random = () -> ThreadLocalRandom.current().nextDouble();
         private Clock clock = Clock.systemUTC();
         private Sleeper sleeper = duration -> Thread.sleep(duration.toMillis(), duration.toNanosPart() % 1_000_000);
-        // delayedExecutor is the JDK's own scheduler: no dependency, and no thread of ours.
         private Delayer delayer = duration -> CompletableFuture.runAsync(
                 () -> {}, CompletableFuture.delayedExecutor(duration.toNanos(), TimeUnit.NANOSECONDS));
         private boolean allowPlainHttp;
@@ -612,11 +501,7 @@ public final class WorkflowsWebhookClient {
             this.url = Objects.requireNonNull(url, "url");
         }
 
-        /**
-         * Supplies the HTTP transport. By default the JDK client, created with
-         * {@link #connectTimeout}; an application with a shared OkHttp or Ktor pool implements
-         * {@link HttpTransport} over it once and passes it here.
-         */
+        /** The HTTP transport. Defaults to the JDK client, created with {@link #connectTimeout}. */
         public Builder transport(HttpTransport transport) {
             this.transport = Objects.requireNonNull(transport, "transport");
             return this;
@@ -627,11 +512,7 @@ public final class WorkflowsWebhookClient {
             return transport(HttpTransport.jdk(Objects.requireNonNull(httpClient, "httpClient"), MAX_RESPONSE_BYTES));
         }
 
-        /**
-         * Supplies the binding that turns a card into JSON. By default the one on the classpath is
-         * used, through {@link CardWriter#discover()}; name one here when two are present, or to
-         * write with a mapper configured your own way.
-         */
+        /** The binding that turns a card into JSON. Defaults to {@link CardWriter#discover()}. */
         public Builder cardWriter(CardWriter cardWriter) {
             this.cardWriter = Objects.requireNonNull(cardWriter, "cardWriter");
             return this;
@@ -649,11 +530,7 @@ public final class WorkflowsWebhookClient {
             return this;
         }
 
-        /**
-         * The rate to pace requests at. Defaults to
-         * {@link TeamsLimits#WEBHOOK_REQUESTS_PER_SECOND}; lower it when several instances share
-         * one webhook, since each paces itself independently.
-         */
+        /** The rate to pace requests at. Defaults to {@link TeamsLimits#WEBHOOK_REQUESTS_PER_SECOND}. */
         public Builder permitsPerSecond(double permitsPerSecond) {
             TokenBucket.checkRate(permitsPerSecond);
             this.permitsPerSecond = permitsPerSecond;
@@ -675,10 +552,7 @@ public final class WorkflowsWebhookClient {
             return this;
         }
 
-        /**
-         * The longest the client waits between attempts. Defaults to 30s. A {@code Retry-After}
-         * longer than this stops the retrying rather than blocking the caller for it.
-         */
+        /** The longest wait between attempts. Defaults to 30s; a longer {@code Retry-After} stops the retrying. */
         public Builder maxBackoff(Duration maxBackoff) {
             this.maxBackoff = Durations.backoff("maxBackoff", maxBackoff);
             return this;
@@ -697,14 +571,8 @@ public final class WorkflowsWebhookClient {
         }
 
         /**
-         * The size a message may not exceed. Defaults to
-         * {@link TeamsLimits#WEBHOOK_MAX_PAYLOAD_BYTES}; here so the check can be tested and a
-         * caller can tighten it.
-         *
-         * <p><b>Raising it loses messages silently.</b> An oversized payload is answered
-         * {@code 202 Accepted} and then dropped — measured, see
-         * {@link TeamsLimits#WEBHOOK_MAX_PAYLOAD_BYTES} — so this check is the only thing between a
-         * caller and a notification that never arrives under a successful response.
+         * The size a message may not exceed. Defaults to {@link TeamsLimits#WEBHOOK_MAX_PAYLOAD_BYTES}; Teams answers
+         * a larger payload {@code 202} and drops it.
          */
         public Builder maxPayloadBytes(int maxPayloadBytes) {
             if (maxPayloadBytes < 1) {
@@ -714,7 +582,7 @@ public final class WorkflowsWebhookClient {
             return this;
         }
 
-        // Test seams. Package-private: a public setter for the clock would invite misuse.
+        // Test seams, package-private on purpose.
 
         Builder nanoTime(LongSupplier nanoTime) {
             this.nanoTime = nanoTime;
@@ -741,16 +609,7 @@ public final class WorkflowsWebhookClient {
             return this;
         }
 
-        /**
-         * Lifts the https requirement, so the client will talk to a loopback stub or any other
-         * plain-http endpoint.
-         *
-         * <p><strong>For development and testing only.</strong> A Workflows webhook URL carries its
-         * signature in the query string, so posting one over plain http hands anything on the path
-         * the ability to write into the channel. Nothing here can tell a stub on {@code localhost}
-         * from a real webhook, so a client built this way logs a warning whenever the URL is in
-         * fact not https.
-         */
+        /** Lifts the https requirement. For development and testing only: the URL carries its signature. */
         public Builder allowPlainHttp() {
             this.allowPlainHttp = true;
             return this;

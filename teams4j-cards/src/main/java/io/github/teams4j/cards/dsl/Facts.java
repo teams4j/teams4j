@@ -6,10 +6,7 @@ import java.util.Map;
 
 import io.github.teams4j.cards.Fact;
 
-/**
- * Collects the rows of a {@code FactSet}.
- * Obtained from {@link Elements#facts}; not constructed directly.
- */
+/** Collects the rows of a {@code FactSet}. Obtained from {@link Elements#facts}. */
 public final class Facts {
 
     private final List<Fact> facts = new ArrayList<>();

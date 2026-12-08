@@ -8,7 +8,6 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** Checks the tests run on the Boot line this starter is built for. */
 class BootCompatibilityTest {
 
     @Test
@@ -22,7 +21,6 @@ class BootCompatibilityTest {
 
     @Test
     void starterApiSurfaceIsPresent() {
-        // These three are the entirety of the starter's dependency on Boot.
         assertThat(AutoConfiguration.class.getName())
                 .isEqualTo("org.springframework.boot.autoconfigure.AutoConfiguration");
         assertThat(ConditionalOnMissingBean.class.getName())

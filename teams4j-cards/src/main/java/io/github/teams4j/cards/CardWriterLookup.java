@@ -1,6 +1,6 @@
 package io.github.teams4j.cards;
 
-/** The seam {@link CardWriter#discover()} and its test go through; the rule itself is {@link BindingLookup}. */
+/** Test seam for {@link CardWriter#discover()}. */
 final class CardWriterLookup {
 
     private CardWriterLookup() {}

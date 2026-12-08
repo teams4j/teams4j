@@ -13,12 +13,10 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.assertj)
     testImplementation(project(":teams4j-teams-profile"))
-    // The Jackson 2 binding, to check both write the same JSON.
     testImplementation(project(":teams4j-cards-jackson2"))
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// The golden files and official samples live with the Jackson 2 binding; both read them.
 sourceSets.test {
     resources.srcDir("../teams4j-cards-jackson2/src/test/resources")
 }

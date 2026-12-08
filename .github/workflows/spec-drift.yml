@@ -1,9 +1,5 @@
 name: Activity Protocol spec drift
 
-# The TypeSpec under teams4j-bot/src/test/resources/spec is a copy of microsoft/Agents at a pinned
-# commit (see MANIFEST.md there). Dependabot cannot track a copied file, so this compares the copy
-# with upstream main once a week and opens, or updates, one issue when they differ.
-
 on:
   schedule:
     - cron: '30 6 * * 1'
@@ -21,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write # opens the drift issue, or refreshes the open one's body
+      issues: write
 
     steps:
       - name: Harden runner
@@ -37,7 +33,6 @@ jobs:
         id: diff
         env:
           UPSTREAM: https://raw.githubusercontent.com/microsoft/Agents/main/specs/typespec
-          # Authenticated: a shared runner's address runs out of anonymous API calls, which is a 403.
           GH_TOKEN: ${{ github.token }}
           LOCAL: teams4j-bot/src/test/resources/spec
         run: |

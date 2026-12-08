@@ -33,10 +33,6 @@ import org.junit.jupiter.api.Test
 import java.net.URI
 import java.util.concurrent.CompletableFuture
 
-/**
- * The suspending forms, on a classpath whose only teams4j binding is kotlinx: the card and the
- * activity around it both go out through kotlinx.serialization.
- */
 class BotAwaitTest {
     private lateinit var server: WireMockServer
 

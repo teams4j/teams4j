@@ -21,17 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import io.github.teams4j.cards.AdaptiveCard;
 
-/**
- * Parses every vendored sample card, re-serialises it, and compares the result with the original.
- *
- * <p>The only automated way to detect a missing model field:
- * the strict mapper refuses unknown properties, so anything the generator failed to emit fails here
- * rather than disappearing from the output.
- *
- * <p>{@code samples/UNSUPPORTED.txt} lists what the model cannot handle, with reasons. It is an
- * <b>expected-failure</b> list, not a skip list — a sample on it that starts round-tripping is
- * itself a failure — so it cannot rot as the model grows. Its length is the coverage metric (P1-15).
- */
+/** {@code samples/UNSUPPORTED.txt} lists expected failures: a listed sample that passes fails. */
 class SampleRoundTripTest {
 
     private static final String SAMPLES = "/samples/";
@@ -63,18 +53,12 @@ class SampleRoundTripTest {
                 .as("%s lost or altered data in a parse/serialise round trip", name)
                 .isEmpty();
 
-        // Canonicalisation has to be stable, otherwise "only case changed" would be hiding a
-        // transformation that keeps drifting on every pass.
         String twice = STRICT.writeValueAsString(STRICT.readValue(serialised, AdaptiveCard.class));
         assertThat(PLAIN.readTree(twice))
                 .as("%s is not stable under a second round trip", name)
                 .isEqualTo(PLAIN.readTree(serialised));
     }
 
-    /**
-     * A sample on the unsupported list must still fail. Otherwise the entry is stale and should be
-     * deleted, which is exactly the kind of drift this assertion prevents.
-     */
     private void assertExpectedFailure(String name, String original, String reason) {
         try {
             assertRoundTrips(name, original);
@@ -85,7 +69,6 @@ class SampleRoundTripTest {
                 name + " now round-trips, so remove it from samples/UNSUPPORTED.txt (listed reason: " + reason + ")");
     }
 
-    /** Guards against an UNSUPPORTED.txt entry that names a sample which no longer exists. */
     @Test
     void unsupportedListHasNoStaleEntries() {
         List<String> names = samples().toList();
@@ -115,7 +98,6 @@ class SampleRoundTripTest {
         }
     }
 
-    /** Sample name to reason, parsed from {@code samples/UNSUPPORTED.txt}. */
     private static Map<String, String> unsupported() {
         Map<String, String> out = new LinkedHashMap<>();
         String content = read(SAMPLES + "UNSUPPORTED.txt");

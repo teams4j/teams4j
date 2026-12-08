@@ -7,7 +7,6 @@ description = "Logback appender that posts log events to a Microsoft Teams chann
 
 dependencies {
     implementation(project(":teams4j-logging-core"))
-    // The application's own Logback; nothing here may raise it.
     compileOnly(libs.logback.classic)
 
     testImplementation(libs.logback.classic)

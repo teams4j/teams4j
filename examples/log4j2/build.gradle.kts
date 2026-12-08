@@ -3,7 +3,6 @@ plugins {
 }
 
 dependencies {
-    // The appender is the only teams4j dependency: no client code and no JSON binding to pick.
     implementation("io.github.teams4j:teams4j-log4j2")
     implementation("org.apache.logging.log4j:log4j-core:2.26.1")
 }

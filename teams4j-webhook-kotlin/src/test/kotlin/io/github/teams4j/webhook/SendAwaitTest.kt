@@ -23,19 +23,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.net.URI
 
-/**
- * Covers the coroutine extensions.
- *
- * Each extension is one line, so what is worth testing is not the arithmetic but the two things a
- * caller is entitled to assume: that a failure arrives as the same exception the blocking call
- * throws, and that cancelling the coroutine actually stops the send.
- *
- * The class sits in `io.github.teams4j.webhook` rather than beside the extensions so it can reach
- * `allowPlainHttp()`, the package-private seam the blocking suite uses for its loopback stub;
- * serving that stub over https would mean defeating hostname verification and certificate trust to
- * test something unrelated to TLS. Only the test lives here — the published code is in
- * `...webhook.kotlin`.
- */
 class SendAwaitTest {
     private lateinit var server: WireMockServer
 
@@ -94,10 +81,6 @@ class SendAwaitTest {
         assertThat(response.statusCode()).isEqualTo(200)
     }
 
-    /**
-     * `await()` strips the wrapper the future machinery adds, so what surfaces is the very
-     * exception the blocking call throws rather than a CompletionException around it.
-     */
     @Test
     fun `a refused card throws what the blocking call throws`() {
         val submitInShowCard =
@@ -125,10 +108,6 @@ class SendAwaitTest {
         assertThat((thrown as WebhookResponseException).statusCode()).isEqualTo(404)
     }
 
-    /**
-     * The reason this module exists. Cancelling the coroutine has to stop the send, which works
-     * only because `sendAsync` propagates cancellation into whatever it is waiting on.
-     */
     @Test
     fun `cancelling the coroutine cancels the send`() {
         server.stubFor(
@@ -138,9 +117,7 @@ class SendAwaitTest {
         runBlocking {
             val started = CompletableDeferred<Unit>()
 
-            // InjectDispatcher guards production code against hard-coding a dispatcher. This is
-            // the case it does not cover: the test needs the send on a real thread it can cancel
-            // while the stub is still holding the request open, which is the behaviour under test.
+            // Needs a real thread to cancel while the stub holds the request open.
             @Suppress("InjectDispatcher")
             val job =
                 launch(Dispatchers.IO) {

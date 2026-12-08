@@ -1,19 +1,15 @@
 import org.jreleaser.model.Active
 import org.jreleaser.model.api.deploy.maven.MavenCentralMavenDeployer.Stage
 
-// The root build only coordinates; the real configuration lives in the buildSrc convention
-// plugins. The exception is the release, which belongs to the build as a whole.
 plugins {
-    // For `clean` alone: the JReleaser plugin orders its own tasks against it.
+    // For `clean`: the JReleaser plugin orders its tasks against it.
     base
     alias(libs.plugins.git.version)
     alias(libs.plugins.jreleaser)
     `jacoco-report-aggregation`
 }
 
-// One coverage report for the whole build: `./gradlew testCodeCoverageReport`, XML for Codecov (CI
-// uploads it) and HTML to read. The Boot 4 starters compile the Boot 3 starters' sources, so they
-// are left out rather than counted twice; codegen and the fuzz module are not published.
+// The Boot 4 starters compile the Boot 3 starters' sources, so they are left out.
 dependencies {
     listOf(
         "cards", "cards-kotlin", "cards-jackson2", "cards-jackson3", "cards-kotlinx", "teams-profile", "http",
@@ -34,18 +30,7 @@ reporting {
     }
 }
 
-// The version is the nearest `vX.Y.Z` tag, so a release is a tag and nothing in the tree changes.
-//
-//   on the tag `v0.1.0`, clean tree   -> 0.1.0
-//   any commit after it, or dirty     -> 0.1.1-SNAPSHOT
-//   before the first tag              -> 0.1.0-SNAPSHOT
-//
-// A dirty tree never yields a release version, so a release built over uncommitted changes fails
-// Central's version check instead of shipping. `git describe --always` falls back to a commit hash
-// when there is no tag at all, and the plugin reports that hash as the tag, so a hash means "before
-// the first release". Any other tag shape is an error rather than a guess: `git describe` takes the
-// nearest tag of any kind, so one stray tag would otherwise turn every build into 0.1.0-SNAPSHOT.
-// CI needs the tags to be present, so checkout runs with fetch-depth 0.
+// Version from the nearest `vX.Y.Z` tag; off the tag or dirty, the next patch's SNAPSHOT.
 @Suppress("UNCHECKED_CAST")
 val versionDetails = extra["versionDetails"] as groovy.lang.Closure<com.palantir.gradle.gitversion.VersionDetails>
 val git = versionDetails()
@@ -65,17 +50,15 @@ val derivedVersion = when {
 }
 allprojects { version = derivedVersion }
 
-// The plugin's `printVersion` reads `project.version` at execution time, which the configuration
-// cache refuses. Same task, same output, with the value captured while configuring.
+// Replaces the plugin's action, which the configuration cache refuses.
 tasks.named("printVersion") {
     actions.clear()
-    // A local, not the script-level val: a lambda that reaches for the script is not serialisable.
+    // A local: a lambda that reaches for the script is not serialisable.
     val v = derivedVersion
     doLast { println(v) }
 }
 
-// Gradle also writes checksums for the .asc signatures, and JReleaser uploads the staging directory
-// as-is. Central neither needs them nor exempts them from its file limits, so they go first.
+// Central counts checksums of .asc files against its file limits.
 val pruneSignatureChecksums = tasks.register<Delete>("pruneSignatureChecksums") {
     group = "publishing"
     description = "Deletes the checksum files of .asc signatures from the staging directory."
@@ -96,23 +79,15 @@ jreleaser {
         links { homepage.set("https://github.com/teams4j/teams4j") }
     }
 
-    // Gradle's signing plugin signs (see publish-conventions), so the artifacts arrive in the
-    // staging directory already signed.
+    // Gradle's signing plugin signs instead.
     signing { active.set(Active.NEVER) }
 
-    // Upload only: tagging and the GitHub release stay manual, so the releaser is configured just
-    // far enough not to ask for a token. Stated outright rather than inferred from the git remote,
-    // so a rehearsal runs the same on a clone that has none.
     release {
         github {
             repoOwner.set("teams4j")
             name.set("teams4j")
             skipTag.set(true)
             skipRelease.set(true)
-            // `jreleaserChangelog` writes build/jreleaser/release/CHANGELOG.md from the commits since
-            // the previous tag, one section per conventional-commit type (`feat:`, `fix:`, ...; a `!`
-            // marks a breaking change). The release notes start from that file, so the commit
-            // message is the release note.
             changelog {
                 formatted.set(Active.ALWAYS)
                 preset.set("conventional-commits")
@@ -132,16 +107,10 @@ jreleaser {
                     active.set(Active.ALWAYS)
                     url.set("https://central.sonatype.com/api/v1/publisher")
                     stagingRepository("build/staging-deploy")
-                    // Checks what Central enforces -- checksums, sources and javadoc jars, the
-                    // required POM fields -- before anything is uploaded.
                     applyMavenCentralRules.set(true)
-                    // It also turns on the deployer's own signing, which would make JReleaser
-                    // demand a key before it ever looked at the artifacts. Gradle signed them
-                    // already and the .asc files travel into the bundle; the cost of turning this
-                    // off is that "is it signed at all" is checked by Central rather than here.
+                    // applyMavenCentralRules also turns on the deployer's own signing; Gradle already signed.
                     sign.set(false)
-                    // UPLOAD leaves the deployment in the Portal as VALIDATED, to be published or
-                    // dropped by hand. Publishing cannot be undone, so that stays a human step.
+                    // UPLOAD leaves publishing a manual step in the Portal: it cannot be undone.
                     stage.set(
                         providers.gradleProperty("releaseStage").orElse("UPLOAD")
                             .map { Stage.valueOf(it.uppercase()) }
