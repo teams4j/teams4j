@@ -8,7 +8,6 @@ import io.github.teams4j.cards.CardValue;
 
 /**
  * What a dialog (task module) shows: an Adaptive Card or a web page, with its size and title.
- * Built from {@link #card} or {@link #url}, then adjusted with the {@code with…} methods.
  *
  * @param height {@code small}, {@code medium}, {@code large}, or a pixel count
  * @param width {@code small}, {@code medium}, {@code large}, or a pixel count
@@ -24,7 +23,7 @@ public record TaskModuleTaskInfo(
         @Nullable String fallbackUrl,
         @Nullable String completionBotId) {
 
-    /** A dialog showing the card, as a JSON tree; {@code ConnectorClient.cardAttachment} has the validated route. */
+    /** A dialog showing the card, as a JSON tree. */
     public static TaskModuleTaskInfo card(CardValue card) {
         return new TaskModuleTaskInfo(null, null, null, null, Objects.requireNonNull(card, "card"), null, null);
     }

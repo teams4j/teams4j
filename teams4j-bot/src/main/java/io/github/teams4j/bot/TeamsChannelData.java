@@ -7,19 +7,11 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * What Teams puts under an activity's {@code channelData}: which team, channel and tenant it came
- * from, which event a {@code conversationUpdate} announces, and -- outbound -- whether to alert the
- * user. Every component is nullable; {@link #raw()} keeps the whole object for anything else, such
- * as {@code onBehalfOf} or {@code settings}.
+ * What Teams puts under an activity's {@code channelData}. Every component is nullable.
  *
- * @param team the team, on activities from a channel
- * @param channel the channel, on activities from a channel
- * @param tenantId {@code tenant.id}; {@link Activity#tenantId()} looks here and in the conversation
- * @param eventType on a {@code conversationUpdate}: {@code teamMemberAdded}, {@code teamMemberRemoved},
- *     {@code channelCreated}, {@code channelRenamed}, {@code channelDeleted}, {@code channelRestored},
- *     {@code teamRenamed}, {@code teamArchived}, {@code teamUnarchived}, {@code teamDeleted},
- *     {@code teamRestored}, {@code teamHardDeleted}; on a {@code messageUpdate}: {@code editMessage},
- *     {@code undeleteMessage}; on a {@code messageDelete}: {@code softDeleteMessage}
+ * @param tenantId {@code tenant.id}
+ * @param eventType the Teams event behind a {@code conversationUpdate}, {@code messageUpdate} or
+ *     {@code messageDelete}, e.g. {@code teamMemberAdded}
  * @param meetingId {@code meeting.id}, on activities from a meeting chat
  * @param notification outbound: how Teams should alert the recipient
  * @param raw the whole object, or null for one built here
@@ -126,7 +118,7 @@ public record TeamsChannelData(
                 value);
     }
 
-    /** Outbound {@code channelData} that alerts the user; see {@link NotificationInfo#ALERT}. */
+    /** Outbound {@code channelData} that alerts the user. */
     public static TeamsChannelData alert() {
         return builder().notification(NotificationInfo.ALERT).build();
     }

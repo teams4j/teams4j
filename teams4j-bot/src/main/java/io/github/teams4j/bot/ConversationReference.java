@@ -6,11 +6,7 @@ import java.util.Objects;
 /**
  * Where to send: the Connector endpoint Teams named for a conversation, and the conversation.
  *
- * <p>This is the thing to store. A bot may only post to a conversation it was added to, and the
- * {@code conversationUpdate} that announces the adding ({@link Activity#isBotAdded}) is the one
- * moment both values are handed over; {@link Activity#conversationReference()} lifts them out.
- *
- * @param serviceUrl without a trailing slash, whatever Teams sent
+ * @param serviceUrl without a trailing slash
  */
 public record ConversationReference(URI serviceUrl, String conversationId) {
 
@@ -20,16 +16,14 @@ public record ConversationReference(URI serviceUrl, String conversationId) {
         serviceUrl = normalise(serviceUrl);
     }
 
-    /** Parses the service URL, surrounding whitespace ignored as the token check ignores it. */
+    /** Parses the service URL, surrounding whitespace ignored. */
     public static ConversationReference of(String serviceUrl, String conversationId) {
         return new ConversationReference(
                 URI.create(Objects.requireNonNull(serviceUrl, "serviceUrl").trim()), conversationId);
     }
 
     /**
-     * The conversation without the {@code ;messageid=…} suffix Teams appends to a channel message's
-     * conversation id. Posting to the suffixed id replies in that message's thread; posting to the
-     * bare id starts a new post in the channel. Store this one for later, unrelated posts.
+     * The conversation without the {@code ;messageid=…} suffix: posting to it starts a new post, not a thread reply.
      */
     public ConversationReference withoutMessageId() {
         int at = conversationId.indexOf(";messageid=");

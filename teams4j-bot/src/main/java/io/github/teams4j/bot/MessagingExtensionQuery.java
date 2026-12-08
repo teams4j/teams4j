@@ -9,12 +9,8 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of a {@code composeExtension/query} invoke: a search command's query, as the
- * user types it. Also the shape of {@code composeExtension/querySettingUrl} and
- * {@code composeExtension/setting}. Answer with {@link MessagingExtensionResponse}.
+ * The {@code value} of a {@code composeExtension/query}, {@code querySettingUrl} or {@code setting} invoke.
  *
- * @param commandId the search command in the app manifest
- * @param parameters the command's parameters and what was typed; {@link #parameter} finds one
  * @param skip paging offset
  * @param count how many results Teams wants
  * @param state what the settings page returned, on a {@code composeExtension/setting}
@@ -26,7 +22,7 @@ public record MessagingExtensionQuery(
         @Nullable Long count,
         @Nullable String state) {
 
-    /** One query parameter. The initial run, before the user types, has the value {@code initialRun}. */
+    /** One query parameter. */
     public record Parameter(@Nullable String name, @Nullable String value) {}
 
     /** The value Teams sends for the search box before anything is typed. */
@@ -73,7 +69,7 @@ public record MessagingExtensionQuery(
         return null;
     }
 
-    /** Whether this is the run before the user typed, when an extension shows defaults. */
+    /** Whether this is the run before the user typed. */
     public boolean isInitialRun() {
         return parameters.stream().anyMatch(p -> INITIAL_RUN.equals(p.value()));
     }

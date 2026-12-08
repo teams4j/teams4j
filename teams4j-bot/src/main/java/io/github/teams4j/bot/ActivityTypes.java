@@ -1,6 +1,6 @@
 package io.github.teams4j.bot;
 
-/** The {@code type} values a Teams bot sees. Constants rather than an enum: Teams adds types. */
+/** The {@code type} values a Teams bot sees. */
 public final class ActivityTypes {
 
     private ActivityTypes() {}
@@ -26,10 +26,7 @@ public final class ActivityTypes {
     /** The bot was uninstalled. */
     public static final String INSTALLATION_UPDATE = "installationUpdate";
 
-    /**
-     * Something happened that is not a message: a meeting started or ended, a read receipt. {@code name}
-     * says what, e.g. {@code application/vnd.microsoft.meetingStart}, and {@code value} carries the details.
-     */
+    /** Something that is not a message, such as a meeting start or a read receipt; {@code name} says what. */
     public static final String EVENT = "event";
 
     /** Typing indicator, which a bot may send while working. */

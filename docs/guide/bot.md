@@ -142,6 +142,81 @@ notification text for a message that is a card), `importance("high")` (marked im
 `attachmentLayout("carousel")` for several cards, `expiration`, and
 `teamsChannelData(TeamsChannelData.alert())` to raise a toast for a proactive message.
 
+`suggestedActions(…)` puts buttons under a text message. `CardAction.imBack(title)` sends its text
+back as the user's next message; `CardAction.submit(title, data)` comes back as the
+`SUGGESTED_ACTION_SUBMIT` invoke with `data` as `activity.value()`. Teams shows the first three, and
+none on a message with attachments; in a personal chat only the last message's buttons stay.
+
+```java
+connector.sendActivity(where, Activity.message("Ship it?").toBuilder()
+        .suggestedActions(CardAction.imBack("Yes"), CardAction.imBack("Not yet"))
+        .build());
+```
+
+### Streaming a reply
+
+`connector.stream(activity)` answers a message the way an assistant does: status lines, then the text
+as it is written, then the finished message.
+
+```java
+MessageStream stream = connector.stream(activity);
+stream.inform("Searching the runbooks…");
+model.generate(prompt, stream::append);   // each token as it arrives
+stream.close();
+```
+
+- **Pace**: Teams takes one request a second for a stream. `append` sends the whole text so far at most
+  that often and holds the rest for the next call or `close()`; `inform` is sent at once.
+- **`close(activity)`** ends with a message of your own -- a card, a mention, `suggestedActions` --
+  which Teams shows only once the stream is over.
+- **Limits**: a stream ends ten minutes after its first request, a conversation has one at a time,
+  and a proactive message cannot be streamed. Past any of them the Connector answers `403
+  ContentStreamNotAllowed`, a `ConnectorException`.
+- Calls block, so run the stream where blocking is fine: a virtual thread, `Dispatchers.IO`.
+
+### AI answers
+
+What Teams shows on a message written by a model, all on `Activity.builder()`:
+
+```java
+Activity answer = Activity.message("Set the proxy in Settings [1].").toBuilder()
+        .aiGenerated()
+        .citation(1, Citation.of("Proxy guide", "https://example.com/proxy").withSummary("How to set a proxy"))
+        .feedback()
+        .build();
+stream.close(answer);   // or connector.sendActivity(where, answer)
+```
+
+| Builder call | Teams shows |
+|---|---|
+| `aiGenerated()` | The "AI generated" label |
+| `citation(n, Citation)` | The source behind `[n]` in the text: title (80 characters), `withSummary` (160), `withKeywords` (three), `withIcon`, `withCard`. Up to 20 a message |
+| `sensitivityLabel(SensitivityLabel.of(id, name))` | A Purview sensitivity label; `Citation.withSensitivityLabel` labels one source |
+| `feedback()` | Thumbs up and down; the answer is the `MESSAGE_SUBMIT_ACTION` invoke |
+| `customFeedback()` | The same thumbs, opening a dialog of yours: `MESSAGE_FETCH_TASK` first, answered with `TaskModuleResponse.show(…)`, then `MESSAGE_SUBMIT_ACTION` with what the dialog returned |
+
+On a streamed reply all of these appear once the stream is closed.
+
+### Files
+
+In a personal chat, and with `supportsFiles: true` on the bot in the manifest, files go both ways.
+teams4j models the messages; the bytes move over plain HTTP to SharePoint, with a client and a
+token of your own.
+
+| Step | With |
+|---|---|
+| A user sent files | `activity.fileDownloads()`: `name()`, `downloadUrl()` to `GET`, `tenantId()` |
+| Offer a file | A message with `Attachment.fileConsent(name, description, sizeInBytes, context)` |
+| The user answered | `FileConsentResponse.parse(activity)` on `FILE_CONSENT`: `isAccepted()`, `context()`, `uploadInfo()` |
+| After the `PUT` to `uploadInfo().uploadUrl()` | A message with `uploadInfo().fileInfo()`, the card that shows the file |
+
+::: warning The token for the bytes
+From 1 March 2027 SharePoint refuses a download or upload without an app-only token for the URL's
+host (scope `https://<host>/.default`), and refuses one obtained with a client secret: it takes a
+certificate, a federated credential or a managed identity. The Connector token teams4j mints is
+not that token.
+:::
+
 ### Looking up
 
 The Connector also answers questions about the conversation the bot is in. No Graph permission or
@@ -219,7 +294,10 @@ An invoke the bot does not handle gets `InvokeResponse.notImplemented()`, a `501
 | `COMPOSE_EXTENSION_FETCH_TASK`, `…_SUBMIT_ACTION` | `MessagingExtensionAction`: `commandId()`, `data(key)`, `botMessagePreviewAction()` | `MessagingExtensionResponse.showDialog(task)`, `.results(…)`, `.botMessagePreview(card)` |
 | `COMPOSE_EXTENSION_QUERY_LINK` | `AppBasedLinkQuery`: `url()` | `MessagingExtensionResponse.results(…)` |
 | `TAB_FETCH`, `TAB_SUBMIT` | `TabRequest`: `tabEntityId()`, `data()` | `TabResponse.cards(cards)`, `.auth(…)` |
+| `MESSAGE_FETCH_TASK` | `FeedbackDialogRequest`: `reaction()` | `TaskModuleResponse.show(TaskModuleTaskInfo.card(card))` |
 | `MESSAGE_SUBMIT_ACTION` | `FeedbackSubmission`: `reaction()`, `feedbackText()` | `InvokeResponse.ok()` |
+| `FILE_CONSENT` | `FileConsentResponse`: `isAccepted()`, `context()`, `uploadInfo()` | `InvokeResponse.ok()` |
+| `SUGGESTED_ACTION_SUBMIT` | `activity.value()`: the `data` of the `CardAction.submit` pressed | `InvokeResponse.ok()` |
 
 For `Action.Execute` Teams expects `200` with a body whose own `statusCode` carries the outcome:
 
@@ -233,8 +311,8 @@ A message extension result is a `MessagingExtensionAttachment`: the card inserte
 a preview for the result list, e.g. `MessagingExtensionAttachment.adaptiveCard(card).withThumbnailPreview(title, text)`.
 A dialog is a `TaskModuleTaskInfo`, `card(card)` or `url(url)`, sized with `withSize("medium")` or
 `withSize(width, height)`. `InvokeResponse.ok(body)` and `InvokeResponse.status(code)` remain for
-anything not covered; SSO invokes (`SIGNIN_TOKEN_EXCHANGE`, `SIGNIN_VERIFY_STATE`) and file consent
-are named but have no model yet.
+anything not covered; the SSO invokes (`SIGNIN_TOKEN_EXCHANGE`, `SIGNIN_VERIFY_STATE`) are named but
+have no model yet.
 
 ## Starting a conversation
 

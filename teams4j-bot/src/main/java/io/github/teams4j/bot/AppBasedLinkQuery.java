@@ -7,11 +7,8 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of a {@code composeExtension/queryLink} or {@code anonymousQueryLink} invoke:
- * a URL the extension unfurls was pasted into the compose box. Answer with
- * {@link MessagingExtensionResponse#results}.
- *
- * @param url what was pasted
+ * The {@code value} of a {@code composeExtension/queryLink} or {@code anonymousQueryLink} invoke: a URL the
+ * extension unfurls was pasted into the compose box.
  */
 public record AppBasedLinkQuery(
         @Nullable String url, @Nullable String state) {

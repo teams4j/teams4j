@@ -2,7 +2,9 @@ package io.github.teams4j.bot;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -13,15 +15,9 @@ import io.github.teams4j.cards.CardValue;
 import io.github.teams4j.cards.JsonCodec;
 
 /**
- * One Activity Protocol message: what Teams delivers to a bot's endpoint, and what a bot sends back
- * through the Connector.
+ * One Activity Protocol message: what Teams delivers to a bot's endpoint, and what a bot sends back.
  *
- * <p>Every component is nullable, as in the card model: Teams sends what it sends, and refusing to
- * read an activity over a missing field would be the bigger defect. {@link #raw()} keeps the whole
- * document, so a property this record has no component for is still reachable.
- *
- * <p>Outbound activities come from {@link #message(String)}, {@link ConnectorClient#cardActivity},
- * or {@link #builder()}. Inbound ones from {@link #parse(JsonCodec, String)}.
+ * <p>Every component is nullable; {@link #raw()} keeps the whole document.
  */
 public record Activity(
         @Nullable String type,
@@ -42,6 +38,7 @@ public record Activity(
         @Nullable String replyToId,
         @Nullable String name,
         @Nullable List<Attachment> attachments,
+        @Nullable SuggestedActions suggestedActions,
         @Nullable List<CardValue> entities,
         @Nullable List<ChannelAccount> membersAdded,
         @Nullable List<ChannelAccount> membersRemoved,
@@ -55,6 +52,7 @@ public record Activity(
         @Nullable CardValue raw) {
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final String MESSAGE_ENTITY = "https://schema.org/Message";
     private static final int MAX_MENTION_TEXTS = 100;
     // Compiling a literal pattern is quadratic in its length for a periodic text.
     private static final int MAX_MENTION_TEXT_LENGTH = 1024;
@@ -68,7 +66,71 @@ public record Activity(
         reactionsRemoved = reactionsRemoved == null ? null : List.copyOf(reactionsRemoved);
     }
 
-    /** A text message. Teams renders it as markdown, its default when {@code textFormat} is unset. */
+    // The canonical constructor of 0.5, kept for binary compatibility.
+    public Activity(
+            @Nullable String type,
+            @Nullable String id,
+            @Nullable String timestamp,
+            @Nullable String localTimestamp,
+            @Nullable String localTimezone,
+            @Nullable String serviceUrl,
+            @Nullable String channelId,
+            @Nullable ChannelAccount from,
+            @Nullable ChannelAccount recipient,
+            @Nullable ConversationAccount conversation,
+            @Nullable String text,
+            @Nullable String textFormat,
+            @Nullable String attachmentLayout,
+            @Nullable String locale,
+            @Nullable String summary,
+            @Nullable String replyToId,
+            @Nullable String name,
+            @Nullable List<Attachment> attachments,
+            @Nullable List<CardValue> entities,
+            @Nullable List<ChannelAccount> membersAdded,
+            @Nullable List<ChannelAccount> membersRemoved,
+            @Nullable List<MessageReaction> reactionsAdded,
+            @Nullable List<MessageReaction> reactionsRemoved,
+            @Nullable String topicName,
+            @Nullable String expiration,
+            @Nullable String importance,
+            @Nullable CardValue value,
+            @Nullable CardValue channelData,
+            @Nullable CardValue raw) {
+        this(
+                type,
+                id,
+                timestamp,
+                localTimestamp,
+                localTimezone,
+                serviceUrl,
+                channelId,
+                from,
+                recipient,
+                conversation,
+                text,
+                textFormat,
+                attachmentLayout,
+                locale,
+                summary,
+                replyToId,
+                name,
+                attachments,
+                null,
+                entities,
+                membersAdded,
+                membersRemoved,
+                reactionsAdded,
+                reactionsRemoved,
+                topicName,
+                expiration,
+                importance,
+                value,
+                channelData,
+                raw);
+    }
+
+    /** A text message; Teams renders it as markdown. */
     public static Activity message(String text) {
         return builder()
                 .type(ActivityTypes.MESSAGE)
@@ -122,6 +184,7 @@ public record Activity(
                 Json.str(tree, "replyToId"),
                 Json.str(tree, "name"),
                 attachments.isEmpty() ? null : attachments,
+                SuggestedActions.fromJson(Json.at(tree, "suggestedActions")),
                 nullIfEmpty(Json.list(tree, "entities")),
                 accounts(Json.list(tree, "membersAdded")),
                 accounts(Json.list(tree, "membersRemoved")),
@@ -158,6 +221,7 @@ public record Activity(
         if (attachments != null) {
             out.put("attachments", attachments.stream().map(Attachment::toJson).toList());
         }
+        out.put("suggestedActions", suggestedActions == null ? null : suggestedActions.toJson());
         out.put("entities", entities);
         if (membersAdded != null) {
             out.put(
@@ -220,35 +284,30 @@ public record Activity(
     }
 
     /**
-     * Whether the user sent this as a targeted (ephemeral) message -- {@code recipient.isTargeted}
-     * -- in which case the reply should go through {@link ConnectorClient#sendTargetedActivity}.
+     * Whether the user sent this as a targeted (ephemeral) message; reply with
+     * {@link ConnectorClient#sendTargetedActivity}.
      */
     public boolean isTargeted() {
         return recipient != null && Boolean.TRUE.equals(recipient.isTargeted());
     }
 
     /**
-     * Whether this is the {@code conversationUpdate} that added the bot itself, i.e. the install
-     * event. The only moment Teams hands over the {@link #conversationReference()} to store.
+     * Whether this is the {@code conversationUpdate} that added the bot itself.
      *
-     * @param botId the bot's {@code recipient.id}, normally {@code 28:<appId>}; the bare app id is
-     *     accepted too
+     * @param botId {@code 28:<appId>} or the bare app id
      */
     public boolean isBotAdded(String botId) {
         Objects.requireNonNull(botId, "botId");
         if (!isConversationUpdate() || membersAdded == null) {
             return false;
         }
-        // Teams names the bot 28:<appId>; the Agents Playground names it by the bare app id. Either way in.
+        // The Agents Playground names the bot by the bare app id.
         String bare = botId.startsWith("28:") ? botId.substring(3) : botId;
         String prefixed = "28:" + bare;
         return membersAdded.stream().anyMatch(m -> bare.equals(m.id()) || prefixed.equals(m.id()));
     }
 
-    /**
-     * The Teams tenant, from {@code conversation.tenantId} or {@code channelData.tenant.id}: Teams
-     * fills one or the other depending on the activity type.
-     */
+    /** The Teams tenant, from {@code conversation.tenantId} or {@code channelData.tenant.id}. */
     public @Nullable String tenantId() {
         if (conversation != null && conversation.tenantId() != null) {
             return conversation.tenantId();
@@ -271,13 +330,18 @@ public record Activity(
         return List.copyOf(out);
     }
 
-    /**
-     * The text with every {@code @mention} removed, runs of whitespace collapsed to one space, and
-     * trimmed: a user addressing the bot in a channel writes {@code <at>Bot</at>  do something}, and
-     * a command parser wants {@code do something}, splittable on a single space. Any
-     * {@code <at>…</at>} tag goes too, so a mention Teams sent without an entity does not survive.
-     * {@link #text()} keeps the original, line breaks included.
-     */
+    /** The files the user attached; inline images are not among them. */
+    public List<FileDownload> fileDownloads() {
+        if (attachments == null) {
+            return List.of();
+        }
+        return attachments.stream()
+                .map(FileDownload::of)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    /** The text with every {@code @mention} and {@code <at>…</at>} tag removed, whitespace collapsed and trimmed. */
     public @Nullable String textWithoutMentions() {
         if (text == null) {
             return null;
@@ -286,7 +350,6 @@ public record Activity(
         Set<String> seen = new HashSet<>();
         for (Mention mention : mentions()) {
             String m = mention.text();
-            // An <at> tag is left to the scan below; the sender chooses how many other texts there are.
             if (m == null || m.isEmpty() || m.length() > MAX_MENTION_TEXT_LENGTH || isAtTag(m) || !seen.add(m)) {
                 continue;
             }
@@ -323,8 +386,8 @@ public record Activity(
     }
 
     /**
-     * Where a reply to this conversation goes, or null when Teams sent no parsable {@code serviceUrl}
-     * or no {@code conversation.id} -- an activity a bot cannot answer, to be ignored.
+     * Where a reply to this conversation goes, or null when Teams sent no parsable {@code serviceUrl} or no
+     * {@code conversation.id}.
      */
     public @Nullable ConversationReference conversationReference() {
         if (serviceUrl == null || conversation == null || conversation.id() == null) {
@@ -357,6 +420,7 @@ public record Activity(
         b.replyToId = replyToId;
         b.name = name;
         b.attachments = attachments;
+        b.suggestedActions = suggestedActions;
         b.entities = entities;
         b.membersAdded = membersAdded;
         b.membersRemoved = membersRemoved;
@@ -416,6 +480,7 @@ public record Activity(
         private @Nullable String replyToId;
         private @Nullable String name;
         private @Nullable List<Attachment> attachments;
+        private @Nullable SuggestedActions suggestedActions;
         private @Nullable List<CardValue> entities;
         private @Nullable List<ChannelAccount> membersAdded;
         private @Nullable List<ChannelAccount> membersRemoved;
@@ -426,6 +491,10 @@ public record Activity(
         private @Nullable String importance;
         private @Nullable CardValue value;
         private @Nullable CardValue channelData;
+        private boolean aiGenerated;
+        private @Nullable List<CardValue> citations;
+        private @Nullable SensitivityLabel sensitivityLabel;
+        private @Nullable String feedbackLoop;
 
         private Builder() {}
 
@@ -503,7 +572,7 @@ public record Activity(
             return this;
         }
 
-        /** The text of the notification for a message that is a card: what the toast and the chat list show. */
+        /** The notification text for a message that is a card. */
         public Builder summary(@Nullable String summary) {
             this.summary = summary;
             return this;
@@ -529,6 +598,16 @@ public record Activity(
             list.add(Objects.requireNonNull(attachment, "attachment"));
             this.attachments = list;
             return this;
+        }
+
+        public Builder suggestedActions(@Nullable SuggestedActions suggestedActions) {
+            this.suggestedActions = suggestedActions;
+            return this;
+        }
+
+        /** Buttons under a text message; Teams shows the first three. */
+        public Builder suggestedActions(CardAction... actions) {
+            return suggestedActions(SuggestedActions.of(actions));
         }
 
         public Builder entities(@Nullable List<CardValue> entities) {
@@ -598,6 +677,91 @@ public record Activity(
             return this;
         }
 
+        /** Marks the message "AI generated" in Teams. */
+        public Builder aiGenerated() {
+            this.aiGenerated = true;
+            return this;
+        }
+
+        /** Adds a source; {@code position} is the number the text cites it by, as {@code [1]}. */
+        public Builder citation(int position, Citation citation) {
+            List<CardValue> list = citations == null ? new ArrayList<>() : citations;
+            list.add(Objects.requireNonNull(citation, "citation").toJson(position));
+            this.citations = list;
+            return this;
+        }
+
+        /** Labels the message with a Purview sensitivity label. */
+        public Builder sensitivityLabel(SensitivityLabel label) {
+            this.sensitivityLabel = Objects.requireNonNull(label, "label");
+            return this;
+        }
+
+        /** Shows thumbs up and down under the message; the answer is a {@link FeedbackSubmission}. */
+        public Builder feedback() {
+            this.feedbackLoop = "default";
+            return this;
+        }
+
+        /** As {@link #feedback()}, with a dialog of the bot's own: a thumb first sends a {@link FeedbackDialogRequest}. */
+        public Builder customFeedback() {
+            this.feedbackLoop = "custom";
+            return this;
+        }
+
+        // Teams refuses a message with two of these.
+        private @Nullable List<CardValue> entitiesWithMessageEntity() {
+            if (!aiGenerated && citations == null && sensitivityLabel == null) {
+                return entities;
+            }
+            Map<String, CardValue> root = new LinkedHashMap<>();
+            root.put("type", CardValue.of(MESSAGE_ENTITY));
+            root.put("@type", CardValue.of("Message"));
+            root.put("@context", CardValue.of("https://schema.org"));
+            root.put("@id", CardValue.of(""));
+            List<CardValue> out = new ArrayList<>();
+            for (CardValue entity : entities == null ? List.<CardValue>of() : entities) {
+                if (entity instanceof CardValue.Obj obj
+                        && MESSAGE_ENTITY.equals(Json.str(entity, "type"))
+                        && "Message".equals(Json.str(entity, "@type"))) {
+                    root.putAll(obj.entries());
+                } else {
+                    out.add(entity);
+                }
+            }
+            CardValue before = CardValue.object(root);
+            if (aiGenerated) {
+                List<CardValue> types = new ArrayList<>(Json.list(before, "additionalType"));
+                CardValue label = CardValue.of("AIGeneratedContent");
+                if (!types.contains(label)) {
+                    types.add(label);
+                }
+                root.put("additionalType", CardValue.array(types));
+            }
+            if (citations != null) {
+                List<CardValue> all = new ArrayList<>(Json.list(before, "citation"));
+                all.addAll(citations);
+                root.put("citation", CardValue.array(all));
+            }
+            if (sensitivityLabel != null) {
+                root.put("usageInfo", sensitivityLabel.toJson());
+            }
+            out.add(CardValue.object(root));
+            return out;
+        }
+
+        private @Nullable CardValue channelDataWithFeedback() {
+            if (feedbackLoop == null) {
+                return channelData;
+            }
+            Map<String, CardValue> out = new LinkedHashMap<>();
+            if (channelData instanceof CardValue.Obj obj) {
+                out.putAll(obj.entries());
+            }
+            out.put("feedbackLoop", CardValue.object(Map.of("type", CardValue.of(feedbackLoop))));
+            return CardValue.object(out);
+        }
+
         public Activity build() {
             Objects.requireNonNull(type, "type");
             return new Activity(
@@ -619,7 +783,8 @@ public record Activity(
                     replyToId,
                     name,
                     attachments,
-                    entities,
+                    suggestedActions,
+                    entitiesWithMessageEntity(),
                     membersAdded,
                     membersRemoved,
                     reactionsAdded,
@@ -628,7 +793,7 @@ public record Activity(
                     expiration,
                     importance,
                     value,
-                    channelData,
+                    channelDataWithFeedback(),
                     null);
         }
     }

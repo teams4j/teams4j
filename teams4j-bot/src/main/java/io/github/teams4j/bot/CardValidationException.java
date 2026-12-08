@@ -9,7 +9,7 @@ import io.github.teams4j.teams.profile.ValidationMode;
 
 /**
  * The card breaks a rule Teams enforces, and no activity was built. Thrown only under
- * {@link ValidationMode#ENFORCE} and only for {@link Severity#ERROR}; warnings are logged instead.
+ * {@link ValidationMode#ENFORCE} and only for {@link Severity#ERROR}.
  */
 public final class CardValidationException extends BotException {
 

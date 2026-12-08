@@ -1,10 +1,6 @@
 package io.github.teams4j.bot;
 
-/**
- * The bot is not (or no longer) a member of the conversation: {@code 403 BotNotInConversationRoster}.
- * The Slack equivalent is {@code not_in_channel}; the fix is the same, someone has to add the bot.
- * Not retried, and worth catching on its own: a stored {@link ConversationReference} has gone stale.
- */
+/** The bot is not (or no longer) a member of the conversation: {@code 403 BotNotInConversationRoster}. Not retried. */
 public final class BotNotInConversationException extends ConnectorException {
 
     private static final long serialVersionUID = 1L;

@@ -215,7 +215,7 @@ none is planned as part of `teams4j-bot`:
 - **LUIS, QnA Maker, the AI library**: call your model directly.
 - **Channels other than Teams**: teams4j speaks to Teams only.
 
-Single sign-on, streaming replies and the meeting APIs are not covered yet.
+Single sign-on and the meeting APIs are not covered yet.
 
 If your bot depends on one of these, port the rest first and keep that path where it is, or open an
 issue with the use case.

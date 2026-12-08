@@ -7,11 +7,9 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of an {@code application/search} invoke: what the user typed into an
- * {@code Input.ChoiceSet} with a dynamic data source. Answer with {@link InvokeResponse#searchResults}.
+ * The {@code value} of an {@code application/search} invoke.
  *
  * @param kind {@code search}, {@code typeahead} or {@code searchAnswer}; Teams sends {@code search}
- * @param queryText what was typed
  * @param skip paging offset, when Teams asks for a later page
  * @param top how many results Teams wants
  * @param dataset the {@code dataset} of the choice set, from {@code context}, when the card named one

@@ -9,18 +9,10 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * What {@link ConnectorClient#createConversation} asks the Connector for: a conversation the bot
- * has not been handed a reference to. Teams answers with the existing chat when there already is
- * one, so creating is also how a bot finds its one-to-one chat with a user.
+ * What {@link ConnectorClient#createConversation} asks the Connector for; see {@link #personal} and {@link #channel}.
  *
- * <p>Two shapes cover Teams. {@link #personal} opens (or finds) a one-to-one chat with a user, whose
- * id and tenant a bot learns from any activity that user sent it -- {@code from().id()} and
- * {@link Activity#tenantId()}. {@link #channel} starts a new post in a channel, which needs the
- * first activity up front. The bot's own account is filled in by the client when left null.
- *
- * @param members the users in the conversation, for a personal chat exactly one
- * @param tenantId the Teams tenant, required by Teams in both shapes
- * @param channelId the channel to post in, for the channel shape
+ * @param members for a personal chat exactly one
+ * @param tenantId required by Teams in both shapes
  * @param activity the first post, required for a channel and optional for a chat
  */
 public record ConversationParameters(
@@ -67,11 +59,7 @@ public record ConversationParameters(
                 : new ConversationParameters(isGroup, account, members, topicName, tenantId, channelId, activity);
     }
 
-    /**
-     * The request body. The tenant goes out as {@code tenantId} and under {@code channelData}
-     * both, since Teams has read it from either over the years and the doubled property is
-     * harmless.
-     */
+    /** The request body. */
     public CardValue toJson() {
         Json.ObjectBuilder out = new Json.ObjectBuilder()
                 .put("isGroup", isGroup)

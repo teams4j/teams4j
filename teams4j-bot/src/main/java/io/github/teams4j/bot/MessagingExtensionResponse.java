@@ -6,20 +6,7 @@ import java.util.Objects;
 
 import io.github.teams4j.cards.CardValue;
 
-/**
- * What to answer a message extension invoke with. Every method returns the {@link InvokeResponse}
- * Teams expects for the invoke it names.
- *
- * <ul>
- *   <li>{@code composeExtension/query}, {@code selectItem}, {@code queryLink}: {@link #results},
- *       {@link #message}, {@link #auth} or {@link #config}
- *   <li>{@code composeExtension/fetchTask}: {@link #showDialog}
- *   <li>{@code composeExtension/submitAction}: {@link #results} to insert a card, {@link #showDialog}
- *       for a next step, {@link #botMessagePreview} to let the user edit before sending, or
- *       {@link InvokeResponse#ok()} when the submit was handled and nothing is inserted
- *   <li>{@code composeExtension/querySettingUrl}: {@link #config}
- * </ul>
- */
+/** Builds the {@link InvokeResponse} for a message extension invoke. */
 public final class MessagingExtensionResponse {
 
     private MessagingExtensionResponse() {}
@@ -56,7 +43,7 @@ public final class MessagingExtensionResponse {
                 .build());
     }
 
-    /** A sign-in prompt: Teams shows the button, and the query is sent again once the user is back. */
+    /** A sign-in prompt; Teams sends the query again once the user is back. */
     public static InvokeResponse auth(String title, String signInUrl) {
         return prompt("auth", title, signInUrl);
     }
@@ -71,11 +58,7 @@ public final class MessagingExtensionResponse {
         return TaskModuleResponse.show(task);
     }
 
-    /**
-     * Lets the user edit the card before it is sent as a bot message. Teams then sends a
-     * {@code submitAction} whose {@link MessagingExtensionAction#botMessagePreviewAction()} is
-     * {@code edit} or {@code send}.
-     */
+    /** Lets the user edit the card before it is sent as a bot message. */
     public static InvokeResponse botMessagePreview(CardValue card) {
         return compose(new Json.ObjectBuilder()
                 .put("type", "botMessagePreview")

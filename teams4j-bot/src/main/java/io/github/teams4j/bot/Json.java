@@ -64,7 +64,6 @@ final class Json {
         return v instanceof CardValue.Arr a ? a.values() : List.of();
     }
 
-    /** A string, or every string in an array; {@code aud} is specified as either. */
     static List<String> strings(@Nullable CardValue value, String key) {
         CardValue v = at(value, key);
         if (v instanceof CardValue.Arr a) {

@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import io.github.teams4j.cards.CardValue;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 
-/** The status mapping the adapters lean on, with real tokens and no framework. */
 class ActivityEndpointTest {
 
     private static final String APP_ID = "app-id";
@@ -65,7 +64,6 @@ class ActivityEndpointTest {
         assertThat(seen.get()).isNotNull().extracting(Activity::text).isEqualTo("hi");
     }
 
-    /** Keys that cannot be fetched are the bot's outage, not the sender's fault: 503, so it retries. */
     @Test
     void anUnreachableKeyEndpointIs503() {
         BotTokenVerifier verifier = BotTokenVerifier.builder(APP_ID)
@@ -79,7 +77,6 @@ class ActivityEndpointTest {
         assertThat(endpoint.handle(token(), MESSAGE, activity -> null).status()).isEqualTo(503);
     }
 
-    /** The body is measured before anything else looks at it. */
     @Test
     void aBodyOverTheLimitIs413AndIsNotParsed() {
         BotTokenVerifier verifier = BotTokenVerifier.builder(APP_ID)
@@ -98,7 +95,6 @@ class ActivityEndpointTest {
                 .isEqualTo(401);
     }
 
-    /** A stream is read no further than the limit allows: an endless body is refused, not buffered. */
     @Test
     void aStreamedBodyIsCutOffAtTheLimit() throws Exception {
         BotTokenVerifier verifier = BotTokenVerifier.builder(APP_ID)

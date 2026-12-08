@@ -38,28 +38,10 @@ import io.github.teams4j.http.HttpTransport;
 import io.github.teams4j.http.internal.Durations;
 
 /**
- * Checks that a request to the bot's endpoint really came from the Bot Framework, or from Microsoft
- * Entra on behalf of a caller the bot accepts.
+ * Checks that a request to the bot's endpoint came from the Bot Framework, or from Microsoft Entra on behalf
+ * of a caller the bot accepts.
  *
- * <p>The token is the {@code Authorization: Bearer} header. What is checked: it is an {@code RS256}
- * JWT, issued by an accepted issuer, signed by a key from that issuer's published key set, addressed
- * to this bot ({@code aud} = app id), inside its validity window (with skew), bound to the tenant its
- * issuer names when it is an Entra token and requested by the bot itself or an
- * {@linkplain Builder#allowedCallers allowed caller}, and -- when the activity's {@code serviceUrl} is given --
- * carrying a matching {@code serviceurl} claim, so a token for one Connector cannot drive replies to
- * another.
- *
- * <p>Two kinds of issuer are accepted by default ({@link #defaultIssuers}): the Bot Framework itself,
- * which signs what Azure Bot Service delivers, and Entra for the bot's own tenant and for the
- * Microsoft tenants behind Teams, so a token minted by Entra rather than the channel -- as the Agents
- * SDK's tooling and agent-to-agent calls do -- verifies too. The Bot Framework and Entra publish
- * separate key sets; each is fetched from its OpenID metadata document and cached, and a token naming
- * a key id the cache lacks refreshes that set, at most once an hour, which is how key rotation is
- * followed without a schedule.
- *
- * <p>Fail closed: no app id, no verifier. Every failure is a {@link TokenVerificationException}
- * whose message names the check, for the log; the HTTP answer should be a bare {@code 401}. The one
- * opening is {@link Builder#allowAnonymous()}, for development against a local emulator.
+ * <p>Every failure is a {@link TokenVerificationException}; the HTTP answer should be a bare {@code 401}.
  */
 public final class BotTokenVerifier {
 
@@ -72,17 +54,15 @@ public final class BotTokenVerifier {
     public static final URI BOT_FRAMEWORK_OPENID_METADATA =
             URI.create("https://login.botframework.com/v1/.well-known/openidconfiguration");
 
-    /** Where Microsoft Entra publishes its signing keys: one set, whichever tenant issued the token. */
+    /** Where Microsoft Entra publishes its signing keys. */
     public static final URI ENTRA_OPENID_METADATA =
             URI.create("https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration");
 
-    /** Microsoft's own tenants whose Entra tokens reach bots, behind Teams and the Bot Framework. */
     static final List<String> FIRST_PARTY_TENANTS = List.of(
             "d6d49420-f39b-4df7-a1dc-d59a935871db",
             "f8cdef31-a31e-4b4a-93e4-5f571e91255a",
             "69e9b82d-4842-4902-8d1e-abc5b98a55e8");
 
-    /** An Entra issuer, v1 or v2, and the tenant it names. */
     private static final Pattern ENTRA_ISSUER = Pattern.compile(
             "^https://(?:sts\\.windows\\.net/([0-9a-f-]{36})/|login\\.microsoftonline\\.(?:com|us)/([0-9a-f-]{36})/v2\\.0)$",
             Pattern.CASE_INSENSITIVE);
@@ -92,10 +72,7 @@ public final class BotTokenVerifier {
     private static final Pattern LOOPBACK_V4 = Pattern.compile("^127(?:\\.\\d{1,3}){3}$");
 
     /**
-     * The issuers accepted by default, each with the OpenID metadata document that names its keys:
-     * {@link #BOT_FRAMEWORK_ISSUER}, then Entra's v1 and v2 issuers for the given tenant and for
-     * {@link #FIRST_PARTY_TENANTS}. A starting point for {@link Builder#issuers} when a deployment
-     * needs more, such as another cloud.
+     * The issuers accepted by default, each with the OpenID metadata document that names its keys.
      *
      * @param tenantId the bot registration's home tenant; null for a multi-tenant registration
      */
@@ -116,7 +93,6 @@ public final class BotTokenVerifier {
         out.put("https://login.microsoftonline.com/" + tenant + "/v2.0", ENTRA_OPENID_METADATA);
     }
 
-    /** The tenant an Entra issuer names, or null for any other issuer. */
     static @Nullable String entraTenant(String issuer) {
         Matcher m = ENTRA_ISSUER.matcher(issuer);
         if (!m.matches()) {
@@ -161,7 +137,6 @@ public final class BotTokenVerifier {
             throw new IllegalArgumentException(
                     "at least one issuer is required: a verifier that trusts no issuer is not one");
         }
-        // One key set per metadata document, shared by every issuer that names it.
         Map<URI, KeySet> byMetadata = new HashMap<>();
         Map<String, KeySet> accepted = new HashMap<>();
         for (Map.Entry<String, URI> issuer : issuers.entrySet()) {
@@ -183,19 +158,19 @@ public final class BotTokenVerifier {
      * Starts a verifier for one bot.
      *
      * @param appId the bot's Microsoft App ID; the {@code aud} to require
-     * @throws IllegalArgumentException if blank -- a verifier that accepts any audience is not one
+     * @throws IllegalArgumentException if blank
      */
     public static Builder builder(String appId) {
         return new Builder(appId);
     }
 
-    /** Starts a verifier for the registration: its app id as the audience, its tenant among the issuers. */
+    /** Starts a verifier for the registration. */
     public static Builder builder(BotCredentials credentials) {
         Objects.requireNonNull(credentials, "credentials");
         return new Builder(credentials.appId()).tenantId(credentials.tenantId());
     }
 
-    /** Whether a request with no {@code Authorization} header is accepted; see {@link Builder#allowAnonymous()}. */
+    /** Whether a request with no {@code Authorization} header is accepted. */
     public boolean allowsAnonymous() {
         return allowAnonymous;
     }
@@ -203,9 +178,7 @@ public final class BotTokenVerifier {
     /**
      * Verifies the header and returns what it says.
      *
-     * @param authorizationHeader the {@code Authorization} header, or null when absent
-     * @param serviceUrl the activity's {@code serviceUrl}, to compare with the token's claim; null
-     *     skips that check, which is right only when there is no activity
+     * @param serviceUrl the activity's {@code serviceUrl}, to compare with the token's claim; null skips that check
      * @throws TokenVerificationException naming the check that failed
      */
     public VerifiedToken verify(@Nullable String authorizationHeader, @Nullable String serviceUrl) {
@@ -217,10 +190,9 @@ public final class BotTokenVerifier {
         return authenticateAsync(authorizationHeader).thenApply(token -> bind(token, serviceUrl));
     }
 
-    /** Every check that needs no activity, so a receiver can refuse a request before parsing its body. */
     CompletableFuture<VerifiedToken> authenticateAsync(@Nullable String authorizationHeader) {
         if (authorizationHeader == null) {
-            // A header that is present but wrong -- blank included -- is never excused; only its absence is.
+            // Only an absent header is excused, never a blank or wrong one.
             if (!allowAnonymous) {
                 return CompletableFuture.failedFuture(new TokenVerificationException("no Authorization header"));
             }
@@ -232,7 +204,7 @@ public final class BotTokenVerifier {
         try {
             jwt = Jwt.parse(authorizationHeader, codec);
             String iss = Json.str(jwt.claims(), "iss");
-            // Decided before any fetch: an unknown issuer earns no network round trip.
+            // Before any fetch: an unknown issuer earns no network round trip.
             if (iss == null) {
                 throw new TokenVerificationException("token names no issuer");
             }
@@ -247,20 +219,18 @@ public final class BotTokenVerifier {
         return keys.keyFor(jwt.kid()).thenApply(key -> check(jwt, key, issuer));
     }
 
-    /** Holds an authenticated token to the activity's {@code serviceUrl}; null skips the check. */
     VerifiedToken bind(VerifiedToken token, @Nullable String serviceUrl) {
         if (serviceUrl == null) {
             return token;
         }
         if (token.isAnonymous()) {
-            // Replies go to the serviceUrl, perhaps with a real token: without one, only to this machine.
+            // Without a token, replies may only go to this machine.
             if (!isLoopback(serviceUrl)) {
                 throw new TokenVerificationException("a request without a token may only name a loopback serviceUrl");
             }
             return token;
         }
-        // The channel binds every token to one Connector. Any other token carries no such claim, so
-        // its activity may only name this machine: a reply carries the bot's Connector token.
+        // A token with no serviceurl claim may only name this machine: a reply carries the bot's Connector token.
         if (token.serviceUrl() != null || isChannel(token.issuer())) {
             if (!sameServiceUrl(token.serviceUrl(), serviceUrl)) {
                 throw new TokenVerificationException("token serviceurl does not match the activity");
@@ -302,10 +272,8 @@ public final class BotTokenVerifier {
         if (issuerTenant != null && tid != null && !tid.equalsIgnoreCase(issuerTenant)) {
             throw new TokenVerificationException("token tenant does not match its issuer");
         }
-        // Decided by registration, not by the issuer's spelling: an issuer that is not a channel is a caller to vet.
         if (!isChannel(issuer)) {
-            // Entra issues tokens for this audience to any client the tenant allows; only the bot itself
-            // (the Emulator, the Playground) or a caller named in allowedCallers may speak for the channel.
+            // Only the bot itself or a caller in allowedCallers may speak for the channel.
             String caller = Json.str(claims, "azp");
             if (caller == null) {
                 caller = Json.str(claims, "appid");
@@ -321,12 +289,10 @@ public final class BotTokenVerifier {
         return new VerifiedToken(appId, Json.str(claims, "serviceurl"), issuer, expiresAt, claims);
     }
 
-    /** Unverified token text for a log line: control characters escaped, length capped. */
     static String quote(@Nullable String s) {
         return quote(s, MAX_QUOTED);
     }
 
-    /** Remote text for a log line or message: control and format (bidi) characters escaped, {@code max} code points kept. */
     static String quote(@Nullable String s, int max) {
         if (s == null) {
             return "(none)";
@@ -345,7 +311,6 @@ public final class BotTokenVerifier {
                 .toString();
     }
 
-    /** Trailing slashes and case are noise; a different host or path is not. */
     static boolean sameServiceUrl(@Nullable String claimed, String actual) {
         if (claimed == null) {
             return false;
@@ -353,7 +318,7 @@ public final class BotTokenVerifier {
         return strip(claimed).equalsIgnoreCase(strip(actual));
     }
 
-    /** Literal loopback hosts over http or https only: nothing is resolved. */
+    /** Literal loopback hosts only: nothing is resolved. */
     static boolean isLoopback(String url) {
         URI uri;
         try {
@@ -381,19 +346,12 @@ public final class BotTokenVerifier {
         return s.substring(0, end);
     }
 
-    // ---- keys ------------------------------------------------------------------------------
-
-    /** One issuer's published keys: fetched through its OpenID metadata, cached, refreshed on a miss hourly at most. */
     private static final class KeySet {
 
-        // A key id is read before the signature is checked, so a miss costs its sender nothing; the
-        // Bot Framework's own SDK refreshes on a miss at most this often too.
         private static final Duration MISS_REFRESH_INTERVAL = Duration.ofHours(1);
 
-        // After a failed fetch, requests fail (or use a stale key) for this long instead of each fetching.
         private static final Duration FAILURE_BACKOFF = Duration.ofSeconds(30);
 
-        // How long past its TTL a key set may still serve while the endpoint is failing.
         private static final Duration STALE_GRACE = Duration.ofHours(24);
 
         private record Keys(Map<String, PublicKey> byId, Instant fetchedAt) {}
@@ -408,7 +366,7 @@ public final class BotTokenVerifier {
         private final Duration requestTimeout;
         private final AtomicReference<@Nullable Keys> keys = new AtomicReference<>();
         private final AtomicReference<@Nullable CompletableFuture<Keys>> fetching = new AtomicReference<>();
-        // Set when a miss starts a refresh, success or not: a failing endpoint is not retried per request.
+        // Set when a miss starts a refresh, success or not.
         private final AtomicReference<@Nullable Instant> lastMissRefresh = new AtomicReference<>();
         private final AtomicReference<@Nullable Failed> lastFailure = new AtomicReference<>();
 
@@ -427,7 +385,6 @@ public final class BotTokenVerifier {
             this.requestTimeout = requestTimeout;
         }
 
-        // The derived future is dropped on purpose: `out` carries the outcome.
         @SuppressWarnings("FutureReturnValueIgnored")
         CompletableFuture<PublicKey> keyFor(String kid) {
             Keys current = keys.get();
@@ -444,7 +401,6 @@ public final class BotTokenVerifier {
             }
             Failed failed = lastFailure.get();
             if (failed != null && failed.at().plus(FAILURE_BACKOFF).isAfter(now)) {
-                // The endpoint just failed: no fetch per request, a stale key if one is still in grace.
                 PublicKey stale = stale(current, kid, now);
                 return stale != null
                         ? CompletableFuture.completedFuture(stale)
@@ -465,14 +421,12 @@ public final class BotTokenVerifier {
                 if (key != null) {
                     out.complete(key);
                 } else {
-                    // The fetch itself is the one refresh; a miss after it is final.
                     out.completeExceptionally(new TokenVerificationException("token key id is unknown: " + quote(kid)));
                 }
             });
             return out;
         }
 
-        /** A key from an expired set, while the endpoint is failing and the set is within its grace. */
         private @Nullable PublicKey stale(@Nullable Keys current, String kid, Instant now) {
             if (current == null
                     || !current.fetchedAt().plus(ttl).plus(STALE_GRACE).isAfter(now)) {
@@ -491,7 +445,6 @@ public final class BotTokenVerifier {
             return true;
         }
 
-        // The derived future is dropped on purpose: `mine` carries the outcome.
         @SuppressWarnings("FutureReturnValueIgnored")
         private CompletableFuture<Keys> fetch() {
             CompletableFuture<Keys> mine = new CompletableFuture<>();
@@ -539,7 +492,7 @@ public final class BotTokenVerifier {
             try {
                 sent = transport.send(request);
             } catch (RuntimeException | Error e) {
-                // Thrown rather than failed: still a failure of this fetch, or `fetching` is never cleared.
+                // Thrown rather than failed, or `fetching` is never cleared.
                 sent = CompletableFuture.failedFuture(e);
             }
             return sent.thenApply(response -> {
@@ -585,7 +538,6 @@ public final class BotTokenVerifier {
         }
     }
 
-    /** The three parts of a compact JWT, decoded far enough to check. The signature stays encoded until it is checked. */
     record Jwt(String signedPart, CardValue header, CardValue claims, String signature) {
 
         static Jwt parse(String authorizationHeader, JsonCodec codec) {
@@ -602,7 +554,7 @@ public final class BotTokenVerifier {
                 Base64.Decoder b64 = Base64.getUrlDecoder();
                 CardValue header = codec.read(new String(b64.decode(parts.get(0)), StandardCharsets.UTF_8));
                 CardValue claims = codec.read(new String(b64.decode(parts.get(1)), StandardCharsets.UTF_8));
-                // Decoded now only to fail early on garbage; kept encoded because records and arrays do not mix.
+                // Decoded only to fail early on garbage.
                 b64.decode(parts.get(2));
                 if (!"RS256".equals(Json.str(header, "alg"))) {
                     throw new TokenVerificationException("token alg must be RS256");
@@ -655,19 +607,15 @@ public final class BotTokenVerifier {
             }
         }
 
-        /**
-         * The registration's home tenant, whose Entra issuers join the defaults. Null for a
-         * multi-tenant registration, which accepts the Bot Framework and Microsoft's tenants alone.
-         */
+        /** The registration's home tenant; null for a multi-tenant registration. */
         public Builder tenantId(@Nullable String tenantId) {
             this.tenantId = tenantId;
             return this;
         }
 
         /**
-         * Replaces the accepted issuers: each {@code iss} value with the OpenID metadata document
-         * that names its keys. Default {@link #defaultIssuers} for the tenant. Compared ignoring case.
-         * Each is treated as {@link #issuer} treats one.
+         * Replaces the accepted issuers: each {@code iss} value with its OpenID metadata document. Compared
+         * ignoring case.
          */
         public Builder issuers(Map<String, URI> issuers) {
             this.issuers = new LinkedHashMap<>(Objects.requireNonNull(issuers, "issuers"));
@@ -675,9 +623,8 @@ public final class BotTokenVerifier {
         }
 
         /**
-         * Adds one issuer to the accepted set, or moves an accepted one to another metadata document.
-         * Unless it is {@link #BOT_FRAMEWORK_ISSUER}, its tokens are held to the rules for Entra
-         * callers in {@link #allowedCallers}; see {@link #channelIssuer} for another cloud's channel.
+         * Adds one issuer, or moves an accepted one to another metadata document. Unless it is
+         * {@link #BOT_FRAMEWORK_ISSUER}, its tokens are held to the rules of {@link #allowedCallers}.
          */
         public Builder issuer(String issuer, URI openIdMetadata) {
             issuerOverrides.put(
@@ -686,9 +633,8 @@ public final class BotTokenVerifier {
         }
 
         /**
-         * As {@link #issuer}, for an issuer that speaks for the channel as {@link #BOT_FRAMEWORK_ISSUER}
-         * does -- another cloud's Bot Framework. Its tokens skip the caller check, and must carry a
-         * {@code serviceurl} claim matching the activity. Never an Entra issuer.
+         * As {@link #issuer}, for another cloud's Bot Framework: its tokens skip the caller check and must carry a
+         * matching {@code serviceurl} claim. Never an Entra issuer.
          */
         public Builder channelIssuer(String issuer, URI openIdMetadata) {
             channelIssuers.add(issuer);
@@ -696,14 +642,8 @@ public final class BotTokenVerifier {
         }
 
         /**
-         * Development only. Accepts a request that carries no {@code Authorization} header at all,
-         * which is what a local emulator such as the Agents Playground sends, and reports it as
-         * {@link VerifiedToken#isAnonymous()}. Such a request may only name a loopback
-         * {@code serviceUrl}, since a reply may still carry the bot's token. A header that is
-         * present is verified as always. Never set this where the endpoint is reachable from the
-         * internet, and never next to real credentials: a reply to an unauthenticated request would
-         * carry the bot's token. The Spring starter refuses that combination; elsewhere it is on the
-         * application.
+         * Development only: accepts a request with no {@code Authorization} header, from a loopback
+         * {@code serviceUrl}. Never set this where the endpoint is reachable from the internet.
          */
         public Builder allowAnonymous() {
             this.allowAnonymous = true;
@@ -711,13 +651,7 @@ public final class BotTokenVerifier {
         }
 
         /**
-         * Other applications whose Entra tokens may call this bot, by app id: another agent, a skill
-         * host. The bot's own app id is always allowed, which covers the Emulator and the Playground.
-         * A token from any issuer but a channel's whose {@code azp} (v2) or {@code appid} (v1) is
-         * neither is refused, since Entra issues tokens for the bot's audience to any client its
-         * tenant lets ask. A delegated (user) token is refused, and such a token without a
-         * {@code serviceurl} claim may only name a loopback {@code serviceUrl}: replies carry the
-         * bot's Connector token.
+         * Other applications whose Entra tokens may call this bot, by app id. The bot's own app id is always allowed.
          */
         public Builder allowedCallers(Collection<String> appIds) {
             for (String id : Objects.requireNonNull(appIds, "appIds")) {
@@ -760,7 +694,6 @@ public final class BotTokenVerifier {
             return this;
         }
 
-        // Test seam.
         Builder clock(Clock clock) {
             this.clock = clock;
             return this;

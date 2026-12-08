@@ -7,9 +7,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of a {@code message/submitAction} invoke whose {@code actionName} is
- * {@code feedback}: a thumbs up or down on a message the bot sent with the feedback loop enabled.
- * Answer with {@link InvokeResponse#ok()}.
+ * The {@code value} of a {@code message/submitAction} invoke whose {@code actionName} is {@code feedback}.
  *
  * @param reaction {@code like} or {@code dislike}
  * @param feedback what the user wrote, as the string or object Teams sent

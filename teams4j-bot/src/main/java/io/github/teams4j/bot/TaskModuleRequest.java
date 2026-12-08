@@ -7,8 +7,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of a {@code task/fetch} or {@code task/submit} invoke: a dialog (task module)
- * is being opened, or was submitted. Answer with {@link TaskModuleResponse}.
+ * The {@code value} of a {@code task/fetch} or {@code task/submit} invoke.
  *
  * @param data on a fetch, the {@code data} of the button that opened the dialog, whose
  *     {@code type} is {@code task/fetch}; on a submit, what the dialog's card or page returned
@@ -39,7 +38,7 @@ public record TaskModuleRequest(
                 Json.str(Json.at(value, "tabEntityContext"), "tabEntityId"));
     }
 
-    /** A string in {@link #data()}, e.g. which dialog a button asked for. */
+    /** A string in {@link #data()}. */
     public @Nullable String data(String key) {
         return Json.str(data, Objects.requireNonNull(key, "key"));
     }

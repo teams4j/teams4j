@@ -35,7 +35,6 @@ public final class TaskModuleResponse {
         return InvokeResponse.ok();
     }
 
-    /** The {@code task} envelope, shared with {@link MessagingExtensionResponse#showDialog}. */
     static CardValue wrap(CardValue task) {
         return CardValue.object(Map.of("task", task));
     }

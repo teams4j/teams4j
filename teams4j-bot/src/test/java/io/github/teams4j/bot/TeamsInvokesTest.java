@@ -12,7 +12,6 @@ import io.github.teams4j.cards.CardValue;
 import io.github.teams4j.cards.JsonCodec;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 
-/** Each Teams invoke read from the shape Teams sends, and each answer written in the shape Teams expects. */
 class TeamsInvokesTest {
 
     private final JsonCodec codec = new JacksonJsonCodec();
@@ -221,6 +220,56 @@ class TeamsInvokesTest {
         assertThat(TabRequest.isSubmit(submit)).isTrue();
         assertThat(Objects.requireNonNull(TabRequest.parse(submit)).data())
                 .isEqualTo(CardValue.object(Map.of("n", CardValue.of(1))));
+    }
+
+    @Test
+    void fileConsentIsOfferedAnsweredAndFollowedByTheFileCard() {
+        CardValue context = read("{\"fileId\":\"f-1\"}");
+        Attachment offer = Attachment.fileConsent("report.txt", "Monthly report", 1029393, context);
+        assertThat(offer.toJson()).isEqualTo(read("""
+                {"contentType":"application/vnd.microsoft.teams.card.file.consent","name":"report.txt",
+                 "content":{"description":"Monthly report","sizeInBytes":1029393,
+                            "acceptContext":{"fileId":"f-1"},"declineContext":{"fileId":"f-1"}}}
+                """));
+
+        FileConsentResponse accepted =
+                Objects.requireNonNull(FileConsentResponse.parse(invoke(InvokeNames.FILE_CONSENT, """
+                {"type":"fileUpload","action":"accept","context":{"fileId":"f-1"},
+                 "uploadInfo":{"contentUrl":"https://contoso.sharepoint.com/personal/u/Documents/Applications/report.txt",
+                               "name":"report.txt","uploadUrl":"https://upload.example/session","uniqueId":"1150D938",
+                               "fileType":"txt","tenantId":"tenant-1"}}
+                """)));
+        assertThat(accepted.isAccepted()).isTrue();
+        assertThat(accepted.context()).isEqualTo(context);
+        FileConsentResponse.UploadInfo info = Objects.requireNonNull(accepted.uploadInfo());
+        assertThat(info.uploadUrl()).isEqualTo("https://upload.example/session");
+        assertThat(info.tenantId()).isEqualTo("tenant-1");
+        assertThat(Objects.requireNonNull(info.fileInfo()).toJson()).isEqualTo(read("""
+                {"contentType":"application/vnd.microsoft.teams.card.file.info","name":"report.txt",
+                 "contentUrl":"https://contoso.sharepoint.com/personal/u/Documents/Applications/report.txt",
+                 "content":{"uniqueId":"1150D938","fileType":"txt"}}
+                """));
+
+        FileConsentResponse declined = Objects.requireNonNull(FileConsentResponse.parse(
+                invoke(InvokeNames.FILE_CONSENT, "{\"action\":\"decline\",\"context\":{\"fileId\":\"f-1\"}}")));
+        assertThat(declined.isAccepted()).isFalse();
+        assertThat(declined.uploadInfo()).isNull();
+        assertThat(FileConsentResponse.parse(invoke(InvokeNames.TASK_FETCH, "{}")))
+                .isNull();
+    }
+
+    @Test
+    void customFeedbackAsksForItsDialogFirst() {
+        Activity a = invoke(
+                InvokeNames.MESSAGE_FETCH_TASK,
+                "{\"data\":{\"actionName\":\"feedback\",\"actionValue\":{\"reaction\":\"dislike\"}}}");
+
+        assertThat(Objects.requireNonNull(FeedbackDialogRequest.parse(a)).reaction())
+                .isEqualTo("dislike");
+        assertThat(FeedbackDialogRequest.parse(invoke(InvokeNames.MESSAGE_FETCH_TASK, "{\"data\":{}}")))
+                .isNull();
+        assertThat(FeedbackDialogRequest.parse(invoke(InvokeNames.TASK_FETCH, "{}")))
+                .isNull();
     }
 
     @Test

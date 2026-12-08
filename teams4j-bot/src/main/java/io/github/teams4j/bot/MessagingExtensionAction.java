@@ -7,9 +7,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of a {@code composeExtension/fetchTask} or {@code composeExtension/submitAction}
- * invoke: an action command needs its dialog, or the dialog was submitted. Answer with
- * {@link MessagingExtensionResponse}.
+ * The {@code value} of a {@code composeExtension/fetchTask} or {@code composeExtension/submitAction} invoke.
  *
  * @param commandId the action command in the app manifest
  * @param commandContext where it was invoked: {@code compose}, {@code commandbox} or {@code message}

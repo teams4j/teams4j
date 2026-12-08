@@ -17,10 +17,6 @@ import org.junit.jupiter.api.Test;
 
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 
-/**
- * Tokens signed with a real RSA key ({@link TestTokens}), and a key set served from a table: every
- * check the verifier makes, exercised on the real signature path with no network.
- */
 class BotTokenVerifierTest {
 
     private static final String APP_ID = "app-id";
@@ -40,7 +36,7 @@ class BotTokenVerifierTest {
 
     private final FakeTransport transport = new FakeTransport();
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-09-05T12:00:00Z"));
-    /** What the key endpoint serves; a test rotates it. Instance state, so it exists after the keys. */
+    /** Instance state: must initialise after the keys. */
     private String jwks = jwks(jwk("k1", k1));
 
     private static KeyPair rsa() {
@@ -51,7 +47,7 @@ class BotTokenVerifierTest {
         return builder(BotTokenVerifier.builder(APP_ID)).build();
     }
 
-    /** The Bot Framework's keys are k1 at a stub; Entra's are k2 at another, so the two sets are told apart. */
+    /** Bot Framework keys are k1, Entra's are k2. */
     private BotTokenVerifier.Builder builder(BotTokenVerifier.Builder builder) {
         transport.on(METADATA, () -> FakeTransport.json(200, "{\"jwks_uri\":\"" + JWKS + "\"}"));
         transport.on(JWKS, () -> FakeTransport.json(200, jwks));
@@ -80,7 +76,6 @@ class BotTokenVerifierTest {
                 });
     }
 
-    /** A token as the Bot Framework would issue it for this bot, valid for an hour. */
     private String token(String kid, KeyPair key) throws Exception {
         return token(
                 kid,
@@ -110,7 +105,6 @@ class BotTokenVerifierTest {
         return TestTokens.claimsFor(iss, aud, nbf, exp, serviceUrl);
     }
 
-    /** An Entra-issued token for this bot: the issuer names a tenant, and {@code tid} repeats it. */
     private String entraToken(String iss, String tid) throws Exception {
         long nbf = now.get().getEpochSecond();
         return token(
@@ -152,7 +146,6 @@ class BotTokenVerifierTest {
     void anUnknownKeyIdRefreshesTheSetAtMostOnceAnHour() throws Exception {
         BotTokenVerifier verifier = verifier();
         verifier.verify(token("k1", k1), SERVICE_URL);
-        // Rotation: the published set now carries k2 as well.
         jwks = jwks(jwk("k1", k1), jwk("k2", k2));
 
         // Within the hour of the last fetch, an unknown key id is refused without a round trip.
@@ -240,7 +233,6 @@ class BotTokenVerifierTest {
         assertThat(BotTokenVerifier.isLoopback("file://localhost/etc/passwd")).isFalse();
     }
 
-    /** A transport that throws instead of failing its future must not leave the fetch in flight forever. */
     @Test
     void aTransportThatThrowsDoesNotWedgeTheKeySet() throws Exception {
         BotTokenVerifier verifier = verifier();
@@ -258,7 +250,6 @@ class BotTokenVerifierTest {
         assertThat(verifier.verify(token("k1", k1), SERVICE_URL).appId()).isEqualTo(APP_ID);
     }
 
-    /** An Error thrown from the transport -- a linkage failure, a deep stack -- is no different. */
     @Test
     void aTransportThatThrowsAnErrorDoesNotWedgeTheKeySet() throws Exception {
         BotTokenVerifier verifier = verifier();
@@ -357,7 +348,6 @@ class BotTokenVerifierTest {
         assertThat(verifier().verify(token("k1", k1), null).serviceUrl()).isEqualTo(SERVICE_URL);
     }
 
-    /** Entra gives a token for the bot's audience to any client its tenant lets ask; only the bot itself or a named caller may use one. */
     @Test
     void anEntraTokenMustComeFromTheBotItselfOrAnAllowedCaller() throws Exception {
         long nbf = now.get().getEpochSecond();
@@ -397,7 +387,6 @@ class BotTokenVerifierTest {
         assertThatThrownBy(() -> strict.verify(delegated, LOOPBACK)).hasMessageContaining("delegated");
     }
 
-    /** Unverified claims reach the log through the reason: one rejected request, one log line. */
     @Test
     void aRejectionReasonQuotesTheUnverifiedClaim() throws Exception {
         long nbf = now.get().getEpochSecond();
@@ -410,10 +399,6 @@ class BotTokenVerifierTest {
         assertThat(BotTokenVerifier.quote("a".repeat(500))).hasSize(205).endsWith("...\"");
     }
 
-    /**
-     * The Emulator and the Playground mint Entra tokens for the app id with no {@code serviceurl}, and
-     * run on this machine; the Bot Framework never omits it.
-     */
     @Test
     void anEntraTokenMayLackTheServiceUrlClaimButABotFrameworkTokenMayNot() throws Exception {
         BotTokenVerifier verifier =
@@ -497,7 +482,6 @@ class BotTokenVerifierTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    /** An issuer the application adds is a caller to vet, however it is spelled; only a channel's skips that. */
     @Test
     void anAddedIssuerIsHeldToTheCallerRulesUnlessItIsAChannel() throws Exception {
         long nbf = now.get().getEpochSecond();
@@ -559,7 +543,6 @@ class BotTokenVerifierTest {
         assertThatThrownBy(() -> verifier.verify(entraToken(ENTRA_V2, OTHER_TENANT), SERVICE_URL))
                 .isInstanceOf(TokenVerificationException.class)
                 .hasMessageContaining("tenant does not match");
-        // The tenant's issuer is accepted in either case of the GUID; the claim is compared the same way.
         verifier.verify(
                 entraToken(ENTRA_V2.toUpperCase(java.util.Locale.ROOT), TENANT.toUpperCase(java.util.Locale.ROOT)),
                 SERVICE_URL);
@@ -628,7 +611,6 @@ class BotTokenVerifierTest {
         assertThatThrownBy(() -> verifier.verify("", PLAYGROUND_URL)).isInstanceOf(TokenVerificationException.class);
         assertThat(verifier.verify(null, null).isAnonymous()).isTrue();
 
-        // A header that is there is checked in full.
         assertThatThrownBy(() -> verifier.verify("Bearer a.b.c", SERVICE_URL)).hasMessageContaining("malformed");
         assertThatThrownBy(() -> verifier.verify(token("k1", k2), SERVICE_URL)).hasMessageContaining("signature");
         assertThat(verifier.verify(token("k1", k1), SERVICE_URL).isAnonymous()).isFalse();
@@ -639,7 +621,6 @@ class BotTokenVerifierTest {
                 .isEqualTo("hi");
     }
 
-    /** A reply may carry the bot's real token, so a request without one must not choose where it goes. */
     @Test
     void anAnonymousRequestMayOnlyNameALoopbackServiceUrl() throws Exception {
         BotTokenVerifier verifier =

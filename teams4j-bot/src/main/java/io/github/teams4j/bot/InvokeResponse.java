@@ -8,15 +8,8 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * What a bot answers an {@code invoke} activity with: the HTTP status and body of the response to
- * Teams' request itself, since an invoke -- unlike a message -- is synchronous.
+ * The HTTP status and body a bot answers an {@code invoke} activity with.
  *
- * <p>For {@code Action.Execute} ({@code adaptiveCard/action}) Teams expects HTTP {@code 200} and a
- * body whose own {@code statusCode} carries the outcome; {@link #adaptiveCard}, {@link #message} and
- * {@link #error} build those. Other invokes ({@code task/fetch}, message extensions) take their
- * own body through {@link #ok(CardValue)}.
- *
- * @param status the HTTP status to answer with
  * @param body the JSON body, or null for none
  */
 public record InvokeResponse(int status, @Nullable CardValue body) {
@@ -48,15 +41,15 @@ public record InvokeResponse(int status, @Nullable CardValue body) {
         return new InvokeResponse(status, null);
     }
 
-    /** {@code 501}: the answer to an invoke the bot does not handle, which is what Teams expects for one. */
+    /** {@code 501}: the answer Teams expects for an unhandled invoke. */
     public static InvokeResponse notImplemented() {
         return status(501);
     }
 
     /**
-     * The answer to an {@code application/search}: the choices matching what was typed.
+     * The answer to an {@code application/search}.
      *
-     * @param total how many match in all, when more than are returned; Teams pages with {@code skip}
+     * @param total the total match count when more exist than are returned, or null
      */
     public static InvokeResponse searchResults(List<SearchInvokeValue.Result> results, @Nullable Long total) {
         Objects.requireNonNull(results, "results");
@@ -70,10 +63,7 @@ public record InvokeResponse(int status, @Nullable CardValue body) {
         return ok(executeBody(200, SEARCH_RESPONSE_TYPE, value.build()));
     }
 
-    /**
-     * An {@code Action.Execute} response that replaces the card the button was on. Takes the card
-     * as a JSON tree; {@link ConnectorClient#cardResponse} validates and writes one for you.
-     */
+    /** An {@code Action.Execute} response that replaces the card the button was on. */
     public static InvokeResponse adaptiveCard(CardValue card) {
         return ok(executeBody(200, ADAPTIVE_CARD_TYPE, Objects.requireNonNull(card, "card")));
     }

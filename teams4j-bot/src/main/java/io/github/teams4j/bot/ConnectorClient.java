@@ -36,24 +36,10 @@ import io.github.teams4j.teams.profile.ValidationIssue;
 import io.github.teams4j.teams.profile.ValidationMode;
 
 /**
- * Sends, replies, updates and deletes through the Bot Connector, the way Teams expects a bot to.
+ * Sends, replies, updates and deletes through the Bot Connector.
  *
- * <pre>{@code
- * ConnectorClient connector = ConnectorClient.builder(BotCredentials.of(appId, appSecret)).build();
- *
- * // on the conversationUpdate that installed the bot
- * ConversationReference where = activity.conversationReference();
- *
- * // later, from anywhere
- * connector.sendActivity(where, connector.cardActivity(card));
- * }</pre>
- *
- * <p>Around each call: the token is acquired and cached, a {@code 401} refreshes it once, {@code 429}
- * and {@code 5xx} are retried with backoff ({@code Retry-After} honoured), and a {@code 403
- * BotNotInConversationRoster} is a {@link BotNotInConversationException} of its own. Cards go
- * through {@link TeamsProfileValidator#forBot()} in {@link #cardActivity}.
- *
- * <p>Immutable and safe to share; the token cache lives on the instance, so one per bot.
+ * <p>A {@code 401} refreshes the token once; {@code 429} and {@code 5xx} are retried with backoff. Immutable
+ * and safe to share; the token cache lives on the instance, so one per bot.
  */
 public final class ConnectorClient {
 
@@ -68,6 +54,7 @@ public final class ConnectorClient {
     private final RetryPolicy retryPolicy;
     private final Retrying.Delayer delayer;
     private final Duration requestTimeout;
+    private final Clock clock;
     private final ValidationMode validationMode;
     private final List<String> serviceUrlHosts;
     private final TeamsProfileValidator validator = TeamsProfileValidator.forBot();
@@ -97,15 +84,15 @@ public final class ConnectorClient {
         this.retryPolicy = new RetryPolicy(b.maxAttempts, b.initialBackoff, b.maxBackoff, b.random, b.clock);
         this.delayer = b.delayer;
         this.requestTimeout = b.requestTimeout;
+        this.clock = b.clock;
         this.validationMode = b.validation;
         this.serviceUrlHosts =
                 b.serviceUrlHosts.stream().map(h -> h.toLowerCase(Locale.ROOT)).toList();
     }
 
     /**
-     * The hosts a {@code serviceUrl} may name by default: the public Bot Connector
-     * ({@code smba.trafficmanager.net}), the Bot Framework's own channels and the government clouds.
-     * An entry starting with a dot matches any subdomain. Loopback is always allowed.
+     * The hosts a {@code serviceUrl} may name by default. An entry starting with a dot matches any subdomain;
+     * loopback is always allowed.
      */
     public static final List<String> DEFAULT_SERVICE_URL_HOSTS = List.of(
             "smba.trafficmanager.net",
@@ -121,10 +108,9 @@ public final class ConnectorClient {
     }
 
     /**
-     * Starts a client whose tokens come from elsewhere: {@link Builder#tokenProvider} is then
-     * required, and {@link TokenProvider#none()} is the one for a local emulator.
+     * Starts a client whose tokens come from elsewhere: {@link Builder#tokenProvider} is then required.
      *
-     * @param appId the bot's Microsoft App ID, from which {@link #botId()} follows
+     * @param appId the bot's Microsoft App ID
      */
     public static Builder builder(String appId) {
         return new Builder(appId, null);
@@ -135,12 +121,10 @@ public final class ConnectorClient {
         return !anonymous;
     }
 
-    /** The bot's own channel account id, {@code 28:<appId>}: how it appears in {@code recipient} and {@code membersAdded}. */
+    /** The bot's own channel account id, {@code 28:<appId>}. */
     public String botId() {
         return botId;
     }
-
-    // ---- cards -------------------------------------------------------------------------------
 
     /**
      * A message activity carrying the card, validated for a bot first.
@@ -197,17 +181,12 @@ public final class ConnectorClient {
                 .forEach(i -> LOG.log(System.Logger.Level.WARNING, "teams4j: {0}", i));
     }
 
-    // ---- blocking --------------------------------------------------------------------------
-
     /** Posts a new activity to the conversation. */
     public ResourceResponse sendActivity(ConversationReference to, Activity activity) {
         return Retrying.block(sendActivityAsync(to, activity), "sendActivity");
     }
 
-    /**
-     * Posts an activity only {@code activity.recipient()} sees -- Teams' answer to an ephemeral
-     * message. The recipient is required.
-     */
+    /** Posts an activity only {@code activity.recipient()} sees; the recipient is required. */
     public ResourceResponse sendTargetedActivity(ConversationReference to, Activity activity) {
         return Retrying.block(sendTargetedActivityAsync(to, activity), "sendTargetedActivity");
     }
@@ -217,7 +196,7 @@ public final class ConnectorClient {
         return Retrying.block(replyToActivityAsync(to, activityId, activity), "replyToActivity");
     }
 
-    /** Replaces an activity the bot sent, e.g. a "working on it" card with the result. */
+    /** Replaces an activity the bot sent. */
     public ResourceResponse updateActivity(ConversationReference to, String activityId, Activity activity) {
         return Retrying.block(updateActivityAsync(to, activityId, activity), "updateActivity");
     }
@@ -228,22 +207,38 @@ public final class ConnectorClient {
     }
 
     /**
-     * Creates a conversation the bot has no reference to, or finds the existing one: a one-to-one
-     * chat with a user, or a new post in a channel. The proactive half of messaging.
+     * Creates a conversation the bot has no reference to, or finds the existing one.
      *
-     * @param serviceUrl the Connector the user's tenant lives on, taken from any activity that
-     *     tenant sent -- Teams routes a tenant to one region, so the one seen at install is right
-     * @param parameters see {@link ConversationParameters#personal} and {@link ConversationParameters#channel}
+     * @param serviceUrl the Connector of the user's tenant, from any activity that tenant sent
      */
     public ConversationResourceResponse createConversation(URI serviceUrl, ConversationParameters parameters) {
         return Retrying.block(createConversationAsync(serviceUrl, parameters), "createConversation");
     }
 
-    // ---- blocking lookups ------------------------------------------------------------------
+    /**
+     * Starts a streamed reply to a message the bot was just sent; nothing goes out until the stream is written to.
+     *
+     * @throws IllegalArgumentException when the activity has no {@link Activity#conversationReference()}
+     */
+    public MessageStream stream(Activity inbound) {
+        ConversationReference to = Objects.requireNonNull(inbound, "inbound").conversationReference();
+        if (to == null) {
+            throw new IllegalArgumentException("the activity names no conversation to stream to");
+        }
+        return stream(to, inbound.id());
+    }
 
     /**
-     * One page of the conversation's members. For a channel conversation that is the team's roster.
-     * Needs no Graph permission: the bot is in the conversation, so it may see who else is.
+     * As {@link #stream(Activity)}.
+     *
+     * @param replyToId the id of the user's message; Teams requires it outside a one-to-one chat
+     */
+    public MessageStream stream(ConversationReference to, @Nullable String replyToId) {
+        return new MessageStream(this, to, replyToId, clock);
+    }
+
+    /**
+     * One page of the conversation's members; for a channel conversation, the team's roster.
      *
      * @param continuationToken the previous page's {@link PagedMembers#continuationToken()}; null for the first
      */
@@ -251,13 +246,13 @@ public final class ConnectorClient {
         return Retrying.block(getPagedMembersAsync(to, continuationToken), "getPagedMembers");
     }
 
-    /** Every member, all pages followed. A large team is many calls; prefer paging when the count is unknown. */
+    /** Every member, all pages followed; a large team is many calls. */
     public List<TeamsChannelAccount> getMembers(ConversationReference to) {
         return Retrying.block(getMembersAsync(to), "getMembers");
     }
 
     /**
-     * One member, with what Teams knows about them: name, email, principal name, role.
+     * One member, with what Teams knows about them.
      *
      * @param userId the {@code from.id} of an activity, or an Entra object id
      * @throws ConnectorException with status 404 when the user is not in the conversation
@@ -269,7 +264,6 @@ public final class ConnectorClient {
     /**
      * The team behind a channel conversation.
      *
-     * @param serviceUrl the Connector, from any activity of the team
      * @param teamId {@code channelData.team.id} of any activity from one of its channels
      */
     public TeamDetails getTeamDetails(URI serviceUrl, String teamId) {
@@ -280,8 +274,6 @@ public final class ConnectorClient {
     public List<TeamsChannelData.ChannelInfo> getTeamChannels(URI serviceUrl, String teamId) {
         return Retrying.block(getTeamChannelsAsync(serviceUrl, teamId), "getTeamChannels");
     }
-
-    // ---- asynchronous ----------------------------------------------------------------------
 
     public CompletableFuture<ResourceResponse> sendActivityAsync(ConversationReference to, Activity activity) {
         return call("sendActivity", "POST", activitiesUri(to, null, false), activity);
@@ -324,7 +316,7 @@ public final class ConnectorClient {
                         throw new IllegalStateException("createConversation returned no conversation id: "
                                 + quoteBody(outcome.response().body()));
                     }
-                    // Adopted only if it is a Connector this client would send its token to anyway.
+                    // Adopted only if this client would send its token there anyway.
                     String returnedServiceUrl = Json.str(json, "serviceUrl");
                     String adopted = returnedServiceUrl != null && serviceUrlRefusal(returnedServiceUrl) == null
                             ? returnedServiceUrl
@@ -370,12 +362,11 @@ public final class ConnectorClient {
         return collect(to, null, new ArrayList<>(), new HashSet<>(), 1, maxChars);
     }
 
-    // Far above Teams' own ceiling (a team of 25,000 members, 500 a page), and the end of a
-    // Connector that never stops paging.
+    // Ends a Connector that never stops paging.
     static final int MAX_MEMBER_PAGES = 1000;
     static final int MAX_MEMBERS = 100_000;
     static final int MAX_CONTINUATION_TOKEN_LENGTH = 4096;
-    // Pages are bounded one by one; this bounds what they add up to in memory.
+    // Bounds what the pages add up to in memory.
     static final long MAX_MEMBERS_CHARS = 64L * 1024 * 1024;
 
     private CompletableFuture<List<TeamsChannelAccount>> collect(
@@ -385,7 +376,7 @@ public final class ConnectorClient {
             Set<String> seen,
             int page,
             long charsLeft) {
-        // Async, so a Connector that answers at once does not deepen the stack page by page.
+        // Async, so an immediate answer does not deepen the stack page by page.
         return page(to, continuationToken).thenComposeAsync(fetched -> {
             PagedMembers paged = fetched.members();
             long left = charsLeft - fetched.chars();
@@ -444,8 +435,6 @@ public final class ConnectorClient {
                 });
     }
 
-    // ---- plumbing --------------------------------------------------------------------------
-
     private static String conversationUri(ConversationReference to) {
         Objects.requireNonNull(to, "to");
         return to.serviceUrl() + "/v3/conversations/" + segment(to.conversationId());
@@ -456,7 +445,6 @@ public final class ConnectorClient {
         return URI.create(base + "/v3/teams/" + segment(Objects.requireNonNull(teamId, "teamId")) + suffix);
     }
 
-    /** A GET whose 2xx body is JSON; anything else is the exception for it. */
     private CompletableFuture<CardValue> get(String operation, URI uri) {
         return getBody(operation, uri).thenApply(Body::json);
     }
@@ -490,10 +478,9 @@ public final class ConnectorClient {
         return URI.create(path.toString());
     }
 
-    /** Conversation ids carry {@code ;} and {@code @}, and a message id can carry anything. */
     static String segment(String value) {
         String encoded = URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
-        // "." and ".." would be dot segments, resolved away by the server or a proxy.
+        // "." and ".." would be resolved away as dot segments.
         return encoded.equals(".") || encoded.equals("..") ? encoded.replace(".", "%2E") : encoded;
     }
 
@@ -504,10 +491,9 @@ public final class ConnectorClient {
                 .thenApply(outcome -> complete(operation, outcome));
     }
 
-    /** One attempt: token, request, and on a 401 one refresh and one more request. No token, no header, no refresh. */
     private CompletableFuture<HttpExchange.Response> exchange(
             String method, URI uri, @Nullable String body, boolean refreshed) {
-        // Every call passes here, so this is where a forged serviceUrl is stopped before the token leaves.
+        // Every call passes here: a forged serviceUrl is stopped before the token leaves.
         String refusal = serviceUrlRefusal(uri.toString());
         if (refusal != null) {
             return CompletableFuture.failedFuture(new IllegalArgumentException(refusal));
@@ -538,7 +524,6 @@ public final class ConnectorClient {
         return new ResourceResponse(body.isBlank() ? null : Json.str(safeRead(body), "id"));
     }
 
-    /** The body of a 2xx; anything else is the exception for it. */
     private String succeeded(String operation, Retrying.Outcome outcome) {
         HttpExchange.Response response = outcome.response();
         int status = response.statusCode();
@@ -553,8 +538,6 @@ public final class ConnectorClient {
         if (status == 401 && anonymous) {
             hint = " -- this client sends no token (TokenProvider.none()) and this Connector wants one.";
         } else if (status == 401) {
-            // The token endpoint issued a token and the Connector refused it: almost always a single-tenant
-            // registration whose token came from the shared authority, or the other way round.
             hint = " -- the token was issued but not accepted. A single-tenant registration needs its"
                     + " tenant id (BotCredentials.singleTenant); a multi-tenant one must not have one.";
         }
@@ -566,10 +549,6 @@ public final class ConnectorClient {
         return BotTokenVerifier.quote(body, ClientCredentialsTokenProvider.MAX_BODY_IN_MESSAGE);
     }
 
-    /**
-     * Why the client refuses to call this URL, or null when it may: https to an allowed Connector
-     * host, or a loopback address (a local emulator) over either scheme.
-     */
     @Nullable
     String serviceUrlRefusal(String url) {
         if (BotTokenVerifier.isLoopback(url)) {
@@ -603,7 +582,7 @@ public final class ConnectorClient {
         }
     }
 
-    /** Configures a {@link ConnectorClient}. Every setting but the credentials has a working default. */
+    /** Configures a {@link ConnectorClient}. */
     public static final class Builder {
         private final String appId;
         private final @Nullable BotCredentials credentials;
@@ -695,9 +674,8 @@ public final class ConnectorClient {
         }
 
         /**
-         * The hosts a {@code serviceUrl} may name, replacing {@link #DEFAULT_SERVICE_URL_HOSTS}; a
-         * leading dot matches any subdomain. A call to any other host fails before the token is sent,
-         * so an activity cannot steer the bot's token elsewhere. Loopback is always allowed.
+         * The hosts a {@code serviceUrl} may name, replacing {@link #DEFAULT_SERVICE_URL_HOSTS}; a leading dot matches
+         * any subdomain. A call to any other host fails before the token is sent.
          */
         public Builder serviceUrlHosts(Collection<String> hosts) {
             List<String> copy = new ArrayList<>();
@@ -711,7 +689,6 @@ public final class ConnectorClient {
             return this;
         }
 
-        // Test seams.
         Builder clock(Clock clock) {
             this.clock = clock;
             return this;

@@ -12,12 +12,10 @@ import io.github.teams4j.cards.CardValue;
 import io.github.teams4j.cards.JsonCodec;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 
-/** Reads activities the shape Teams sends, and writes the shape the Connector accepts. */
 class ActivityTest {
 
     private final JsonCodec codec = new JacksonJsonCodec();
 
-    /** A channel message that mentions the bot, as captured from a tenant with the ids shortened. */
     private static final String CHANNEL_MESSAGE = """
             {
               "type": "message",
@@ -76,8 +74,107 @@ class ActivityTest {
     }
 
     @Test
+    void theAiLabelCitationsAndSensitivityShareOneMessageEntity() {
+        Activity a = Activity.message("Use a proxy [1].").toBuilder()
+                .mention(new Mention(ChannelAccount.of("29:1"), "<at>V</at>"))
+                .citation(
+                        1,
+                        Citation.of("Proxy guide", "https://example.com/proxy")
+                                .withSummary("How to set a proxy")
+                                .withKeywords("proxy")
+                                .withIcon("PDF")
+                                .withCard("{}")
+                                .withSensitivityLabel(SensitivityLabel.of("label-1", "General")))
+                .aiGenerated()
+                .sensitivityLabel(SensitivityLabel.of("label-2", "Confidential"))
+                .customFeedback()
+                .teamsChannelData(TeamsChannelData.alert())
+                .build();
+
+        assertThat(codec.read(codec.write(a.toJson()))).isEqualTo(codec.read("""
+                {"type":"message","text":"Use a proxy [1].",
+                 "entities":[
+                   {"type":"mention","mentioned":{"id":"29:1"},"text":"<at>V</at>"},
+                   {"type":"https://schema.org/Message","@type":"Message","@context":"https://schema.org","@id":"",
+                    "additionalType":["AIGeneratedContent"],
+                    "citation":[{"@type":"Claim","position":1,"appearance":{
+                      "@type":"DigitalDocument","name":"Proxy guide","url":"https://example.com/proxy",
+                      "abstract":"How to set a proxy","keywords":["proxy"],
+                      "image":{"@type":"ImageObject","name":"PDF"},
+                      "text":"{}","encodingFormat":"application/vnd.microsoft.card.adaptive",
+                      "usageInfo":{"@type":"CreativeWork","@id":"label-1","name":"General"}}}],
+                    "usageInfo":{"@type":"CreativeWork","@id":"label-2","name":"Confidential"}}],
+                 "channelData":{"notification":{"alert":true},"feedbackLoop":{"type":"custom"}}}
+                """));
+
+        Activity more = a.toBuilder()
+                .aiGenerated()
+                .citation(2, Citation.of("Second"))
+                .feedback()
+                .build();
+        CardValue root = Objects.requireNonNull(more.entities()).get(1);
+        assertThat(more.entities()).hasSize(2);
+        assertThat(Json.list(root, "additionalType")).hasSize(1);
+        assertThat(Json.list(root, "citation")).hasSize(2);
+        assertThat(Json.str(Json.at(more.channelData(), "feedbackLoop"), "type"))
+                .isEqualTo("default");
+    }
+
+    @Test
+    void filesTheUserSentAreReadFromTheirAttachments() {
+        Activity a = Activity.parse(codec, """
+                {"type":"message","attachments":[
+                  {"contentType":"application/vnd.microsoft.teams.file.download.info","name":"notes.txt",
+                   "contentUrl":"https://contoso.sharepoint.com/personal/u/Documents/notes.txt",
+                   "content":{"downloadUrl":"https://download.example/1","uniqueId":"1150D938","fileType":"txt"}},
+                  {"contentType":"text/html","content":"<div>see attached</div>"}]}
+                """);
+
+        assertThat(a.fileDownloads())
+                .containsExactly(new FileDownload(
+                        "notes.txt",
+                        "https://download.example/1",
+                        "https://contoso.sharepoint.com/personal/u/Documents/notes.txt",
+                        "1150D938",
+                        "txt",
+                        null));
+        assertThat(Activity.message("hi").fileDownloads()).isEmpty();
+    }
+
+    @Test
+    void suggestedActionsAreWrittenAndReadBack() {
+        CardValue vote = CardValue.object(Map.of("vote", CardValue.of("approve")));
+        Activity a = Activity.message("Ship it?").toBuilder()
+                .suggestedActions(
+                        CardAction.imBack("Yes"),
+                        CardAction.imBack("Later", "remind me"),
+                        CardAction.submit("Approve", vote))
+                .build();
+
+        String json = codec.write(a.toJson());
+        assertThat(codec.read(json)).isEqualTo(codec.read("""
+                {"type":"message","text":"Ship it?","suggestedActions":{"actions":[
+                  {"type":"imBack","title":"Yes","value":"Yes"},
+                  {"type":"imBack","title":"Later","value":"remind me"},
+                  {"type":"Action.Submit","title":"Approve","value":{"vote":"approve"}}]}}
+                """));
+        assertThat(Activity.parse(codec, json).suggestedActions()).isEqualTo(a.suggestedActions());
+    }
+
+    @Test
+    void suggestedActionsOfTheWrongShapeAreDropped() {
+        Activity a = Activity.parse(codec, """
+                {"type":"message","suggestedActions":{"to":["29:1",{}],"actions":[{"title":"no type"},7,{"type":"imBack"}]}}
+                """);
+
+        assertThat(a.suggestedActions())
+                .isEqualTo(new SuggestedActions(List.of("29:1"), List.of(new CardAction("imBack", null, null))));
+        assertThat(Activity.parse(codec, "{\"suggestedActions\":[]}").suggestedActions())
+                .isNull();
+    }
+
+    @Test
     void aNumberWhereAStringBelongsIsReadPlainUnlessItsExponentIsAbsurd() {
-        // The body is read before the token is checked, so this arrives from anyone.
         Activity a = Activity.parse(codec, """
                 {"type": 1e999999999, "id": 1693900000000, "text": 1e-999999999, "locale": 1e2}
                 """);
@@ -182,7 +279,6 @@ class ActivityTest {
         assertThat(a.textWithoutMentions()).isEqualTo("status");
     }
 
-    /** The sender chooses the mention texts: a search per text over the whole text took a minute here. */
     @Test
     void manyLongMentionTextsCostLinearTime() {
         String text = "a".repeat(500_000);
@@ -209,7 +305,6 @@ class ActivityTest {
                 .isEqualTo("hi");
     }
 
-    /** Compiling a literal pattern is quadratic for a periodic text: one too long to be a mention is left alone. */
     @Test
     void aVeryLongMentionTextIsNotSearchedFor() {
         String m = "ab".repeat(200_000);
@@ -223,7 +318,6 @@ class ActivityTest {
         assertThat(System.nanoTime() - start).isLessThan(1_000_000_000L);
     }
 
-    /** Unclosed tags stay, and cost a scan, not a rescan from each one: a regex took seconds here. */
     @Test
     void unclosedMentionTagsAreLeftInLinearTime() {
         String text = "<at>".repeat(250_000);

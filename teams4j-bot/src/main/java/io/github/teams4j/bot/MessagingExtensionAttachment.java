@@ -8,12 +8,10 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * One result of a message extension: the card that is inserted when picked, and the smaller card
- * Teams shows in the result list.
+ * One result of a message extension.
  *
- * @param attachment what is inserted; an Adaptive Card through {@link Attachment#adaptiveCard}
- * @param preview what the list shows; null shows nothing but the attachment itself. Teams accepts
- *     a hero or thumbnail card here, e.g. {@link #thumbnailPreview}
+ * @param attachment the card inserted when picked
+ * @param preview what the result list shows, a hero or thumbnail card; null shows the attachment itself
  */
 public record MessagingExtensionAttachment(
         Attachment attachment, @Nullable Attachment preview) {
@@ -49,7 +47,6 @@ public record MessagingExtensionAttachment(
     }
 
     CardValue toJson() {
-        // A result is an Attachment with the preview alongside its own properties.
         Json.ObjectBuilder out = new Json.ObjectBuilder()
                 .put("contentType", attachment.contentType())
                 .put("contentUrl", attachment.contentUrl())

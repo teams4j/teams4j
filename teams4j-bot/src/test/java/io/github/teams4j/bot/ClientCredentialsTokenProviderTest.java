@@ -89,7 +89,6 @@ class ClientCredentialsTokenProviderTest {
                 .hasSize(2);
     }
 
-    /** A transport that throws instead of failing its future must not leave the fetch in flight forever. */
     @Test
     void aTransportThatThrowsDoesNotWedgeTheProvider() {
         AtomicReference<Integer> calls = new AtomicReference<>(0);
@@ -108,7 +107,6 @@ class ClientCredentialsTokenProviderTest {
                 .isEqualTo("t1");
     }
 
-    /** A transport that never answers is cut off, and the next call fetches again. */
     @Test
     void aTransportThatNeverAnswersDoesNotWedgeTheProvider() {
         ClientCredentialsTokenProvider provider = new ClientCredentialsTokenProvider(

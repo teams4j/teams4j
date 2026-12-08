@@ -13,16 +13,9 @@ import org.junit.jupiter.api.Test;
 import io.github.teams4j.cards.JsonCodec;
 import io.github.teams4j.cards.jackson2.JacksonJsonCodec;
 
-/**
- * Activities the Microsoft 365 Agents Playground (0.2.28, channel {@code msteams}) sent to the Ktor
- * example on 2026-09-09, recorded with {@code --enable-events-recording} and kept under
- * {@code src/test/resources/playground}. Payloads made by a tool, not by hand: the ids, tenant and
- * names are its built-in mock data. Where the Playground differs from Teams -- the bare bot id where
- * Teams says {@code 28:<appId>} -- the helpers must cope, because the examples run against it.
- */
+/** Fixtures recorded from the Agents Playground 0.2.28, sending the bare bot id where Teams prefixes {@code 28:}. */
 class PlaygroundFixturesTest {
 
-    /** The Playground's default {@code bot.id}; Teams would send {@code 28:} in front. */
     private static final String BOT_APP_ID = "00000000-0000-0000-0000-00000000000011";
 
     private static final String TENANT = "00000000-0000-0000-0000-0000000000001";
@@ -30,7 +23,6 @@ class PlaygroundFixturesTest {
 
     private final JsonCodec codec = new JacksonJsonCodec();
 
-    /** The anonymous mode is what the Playground needs; the endpoint must answer 200 to each. */
     private final ActivityEndpoint endpoint = new ActivityEndpoint(
             new ActivityReceiver(
                     BotTokenVerifier.builder(BOT_APP_ID).allowAnonymous().build(), codec),

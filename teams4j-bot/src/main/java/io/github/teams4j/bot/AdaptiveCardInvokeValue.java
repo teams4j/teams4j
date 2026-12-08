@@ -7,15 +7,11 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of an {@code adaptiveCard/action} invoke: which {@code Action.Execute} was
- * pressed and what it carried. Answer with {@link ConnectorClient#cardResponse},
- * {@link InvokeResponse#message} or {@link InvokeResponse#error}.
+ * The {@code value} of an {@code adaptiveCard/action} invoke: which {@code Action.Execute} was pressed.
  *
- * @param verb the action's {@code verb}, what a handler switches on
- * @param id the action's {@code id}, when it had one
  * @param data the action's {@code data} merged with the card's inputs
  * @param trigger {@code manual} for a press, {@code automatic} for a refresh
- * @param raw the whole value, for {@code authentication} and {@code state}
+ * @param raw the whole value
  */
 public record AdaptiveCardInvokeValue(
         @Nullable String verb,

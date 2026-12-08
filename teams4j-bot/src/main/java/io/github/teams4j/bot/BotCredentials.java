@@ -8,12 +8,11 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The bot's Entra app registration: what the Connector token is minted from.
+ * The bot's Entra app registration.
  *
  * @param appId the Microsoft App ID; also the {@code aud} every inbound token must carry
- * @param appSecret the client secret. Never logged: {@link #toString()} leaves it out
- * @param tenantId the home tenant for a single-tenant registration; null for a multi-tenant one,
- *     which authenticates against the shared {@code botframework.com} authority
+ * @param appSecret the client secret; {@link #toString()} leaves it out
+ * @param tenantId the home tenant for a single-tenant registration; null for a multi-tenant one
  */
 public record BotCredentials(
         String appId, String appSecret, @Nullable String tenantId) {
@@ -39,7 +38,7 @@ public record BotCredentials(
         return new BotCredentials(appId, appSecret, Objects.requireNonNull(tenantId, "tenantId"));
     }
 
-    /** The bot's own channel account id, {@code 28:<appId>}, which is how it appears in {@code recipient} and {@code membersAdded}. */
+    /** The bot's own channel account id, {@code 28:<appId>}. */
     public String botId() {
         return "28:" + appId;
     }
@@ -50,7 +49,6 @@ public record BotCredentials(
         return URI.create("https://login.microsoftonline.com/" + authority + "/oauth2/v2.0/token");
     }
 
-    /** The {@code client_credentials} form body. */
     String tokenRequestBody() {
         return "grant_type=client_credentials&client_id=" + form(appId) + "&client_secret=" + form(appSecret)
                 + "&scope=" + form(SCOPE);

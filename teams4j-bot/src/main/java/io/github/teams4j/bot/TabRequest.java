@@ -7,8 +7,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * The {@code value} of a {@code tab/fetch} or {@code tab/submit} invoke: an Adaptive Card tab is
- * being shown, or one of its cards was submitted. Answer with {@link TabResponse}.
+ * The {@code value} of a {@code tab/fetch} or {@code tab/submit} invoke.
  *
  * @param tabEntityId which tab, from the app manifest
  * @param theme {@code default}, {@code dark} or {@code contrast}

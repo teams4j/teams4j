@@ -15,14 +15,10 @@ import io.github.teams4j.http.HttpExchange;
 import io.github.teams4j.http.ResponseTooLargeException;
 import io.github.teams4j.http.RetryPolicy;
 
-/**
- * Drives one Connector call through {@link RetryPolicy}: attempt, ask, wait, repeat. Modelled on
- * the webhook client's asynchronous loop and bounded the same way. The final response, delivered
- * or given up on, comes back as an {@link Outcome}; only a transport failure fails the future.
- */
+/** Drives one Connector call through {@link RetryPolicy}; only a transport failure fails the future. */
 final class Retrying {
 
-    /** Waiting, as a future. Test seam. */
+    /** Test seam. */
     @FunctionalInterface
     interface Delayer {
         CompletableFuture<Void> delay(Duration duration);
@@ -54,9 +50,7 @@ final class Retrying {
         this.attempt = attempt;
     }
 
-    /**
-     * @param attempt produces the exchange for the 1-based attempt number
-     */
+    /** {@code attempt} takes the 1-based attempt number. */
     @SuppressWarnings("FutureReturnValueIgnored")
     static CompletableFuture<Outcome> run(
             RetryPolicy policy,

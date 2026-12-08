@@ -5,8 +5,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.teams4j.cards.CardValue;
 
 /**
- * A member as the Connector's roster calls describe one: a {@link ChannelAccount} plus what Teams
- * knows about the person. Every component is nullable; a guest or an app has less of it.
+ * A member as the Connector's roster calls describe one. Every component is nullable.
  *
  * @param id the Teams user id ({@code 29:…}), what {@code from.id} carries and a mention names
  * @param aadObjectId the Entra object id; Teams also sends it as {@code objectId}, read either way
@@ -41,7 +40,7 @@ public record TeamsChannelAccount(
                 Json.str(value, "tenantId"));
     }
 
-    /** The account as an activity names it, e.g. for {@link ConversationParameters#personal} or a mention. */
+    /** The account as an activity names it. */
     public ChannelAccount channelAccount() {
         return new ChannelAccount(id, name, aadObjectId, null);
     }

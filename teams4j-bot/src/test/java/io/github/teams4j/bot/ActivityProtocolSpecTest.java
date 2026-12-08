@@ -22,13 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.teams4j.cards.CardValue;
 
-/**
- * Holds the wire model against the vendored Activity Protocol TypeSpec ({@code src/test/resources/spec}).
- *
- * <p>Two directions. Every property teams4j writes must be one the spec defines, with the Teams-only
- * additions named. And every property the spec defines is either written or listed here as not yet
- * modelled, so a spec refresh that adds a field fails a test instead of passing silently.
- */
+/** Holds the wire model against the vendored Activity Protocol TypeSpec ({@code src/test/resources/spec}). */
 class ActivityProtocolSpecTest {
 
     private static final Spec ACTIVITY_SPEC = Spec.load("/spec/activity.tsp");
@@ -39,9 +33,6 @@ class ActivityProtocolSpecTest {
 
     /** Spec fields of {@code Activity} without a record component. Reachable through {@code raw()}. */
     private static final Set<String> UNMODELLED_ACTIVITY_FIELDS = Set.of(
-            // Teams personal scope uses these; needs a CardAction model first.
-            "suggestedActions",
-            // Skills, speech, and other channels: not Teams.
             "action",
             "callerId",
             "code",
@@ -62,9 +53,11 @@ class ActivityProtocolSpecTest {
 
     private static final Set<String> UNMODELLED_ATTACHMENT_FIELDS = Set.of("thumbnailUrl");
 
+    private static final Set<String> UNMODELLED_CARD_ACTION_FIELDS =
+            Set.of("image", "imageAltText", "text", "displayText", "channelData");
+
     /** Spec {@code ActivityTypes} a Teams bot does not see, or that teams4j has no constant for yet. */
     private static final Set<String> UNMODELLED_ACTIVITY_TYPES = Set.of(
-            // Skills, Direct Line and the Emulator: not Teams.
             "command",
             "commandResult",
             "contactRelationUpdate",
@@ -75,7 +68,6 @@ class ActivityProtocolSpecTest {
             "suggestion",
             "trace");
 
-    /** Connector operations {@link ConnectorClient} does not call. */
     private static final Set<String> UNIMPLEMENTED_CONNECTOR_ROUTES = Set.of(
             "GET /v3/attachments/{attachmentId}",
             "GET /v3/attachments/{attachmentId}/views/{viewId}",
@@ -86,7 +78,6 @@ class ActivityProtocolSpecTest {
             "GET /v3/conversations/{conversationId}/activities/{activityId}/members",
             "POST /v3/conversations/{conversationId}/attachments");
 
-    /** What {@link ConnectorClient} calls, as {@code METHOD route}. */
     private static final Set<String> IMPLEMENTED_CONNECTOR_ROUTES = Set.of(
             "POST /v3/conversations",
             "GET /v3/conversations/{conversationId}/pagedmembers",
@@ -124,6 +115,18 @@ class ActivityProtocolSpecTest {
     void attachmentWritesSpecFieldsOnly() {
         CardValue json = new Attachment("text/html", "https://example.test/x", "x", CardValue.of("<b/>")).toJson();
         assertSpecCoverage("Attachment", keys(json), ACTIVITY_SPEC, Set.of(), UNMODELLED_ATTACHMENT_FIELDS);
+    }
+
+    @Test
+    void suggestedActionsWriteSpecFieldsOnly() {
+        CardValue json = new SuggestedActions(List.of("29:1"), List.of(CardAction.imBack("Yes"))).toJson();
+        assertSpecCoverage("SuggestedActions", keys(json), ACTIVITY_SPEC, Set.of(), Set.of());
+        assertSpecCoverage(
+                "CardAction",
+                keys(CardAction.imBack("Yes").toJson()),
+                ACTIVITY_SPEC,
+                Set.of(),
+                UNMODELLED_CARD_ACTION_FIELDS);
     }
 
     @Test
@@ -179,7 +182,6 @@ class ActivityProtocolSpecTest {
                 .containsExactlyInAnyOrderElementsOf(union(specFields, extensions));
     }
 
-    /** Every component set, so {@code toJson()} writes every property the record can. */
     private static Activity fullActivity() {
         ChannelAccount user = new ChannelAccount("29:1", "Vince", "aad-1", null);
         return Activity.builder()
@@ -201,6 +203,7 @@ class ActivityProtocolSpecTest {
                 .replyToId("0")
                 .name("n")
                 .attachments(List.of(Attachment.adaptiveCard(CardValue.object(Map.of()))))
+                .suggestedActions(CardAction.imBack("Yes"))
                 .entities(List.of(CardValue.object(Map.of("type", CardValue.of("clientInfo")))))
                 .membersAdded(List.of(user))
                 .membersRemoved(List.of(user))
@@ -232,7 +235,6 @@ class ActivityProtocolSpecTest {
         }
     }
 
-    /** Just enough TypeSpec reading for models, enums and routes. */
     private record Spec(List<String> lines) {
 
         private static final Pattern FIELD = Pattern.compile("^ {2}(\\w+)\\??:");
@@ -259,7 +261,6 @@ class ActivityProtocolSpecTest {
             return block("enum " + name + " {", MEMBER);
         }
 
-        /** Top-level operations as {@code METHOD route}, from each {@code @route} and the verb after it. */
         Set<String> routes() {
             Set<String> out = new TreeSet<>();
             String route = null;

@@ -1,6 +1,6 @@
 package io.github.teams4j.bot;
 
-/** The root of everything this module throws, all unchecked; one catch covers a bot call that must not fail the caller. */
+/** The root of everything this module throws, all unchecked. */
 public abstract class BotException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;

@@ -1,9 +1,6 @@
 package io.github.teams4j.bot;
 
-/**
- * A request body longer than the receiver accepts, refused before it is parsed. The answer is
- * {@code 413}. An {@link IllegalArgumentException}, so a caller that maps only that still refuses it.
- */
+/** A request body longer than the receiver accepts, refused before it is parsed. */
 public final class BodyTooLargeException extends IllegalArgumentException {
 
     private static final long serialVersionUID = 1L;

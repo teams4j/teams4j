@@ -7,10 +7,8 @@ import io.github.teams4j.cards.CardValue;
 /**
  * The conversation an activity belongs to.
  *
- * @param id what the Connector paths are keyed by
  * @param conversationType {@code personal}, {@code groupChat} or {@code channel} in Teams
- * @param tenantId the Teams tenant, which Teams also puts under {@code channelData.tenant.id}; use
- *     {@link Activity#tenantId()}, which looks in both places
+ * @param tenantId may be absent; prefer {@link Activity#tenantId()}
  */
 public record ConversationAccount(
         @Nullable String id,

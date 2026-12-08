@@ -35,10 +35,6 @@ import org.junit.jupiter.api.Test;
 import io.github.teams4j.cards.dsl.Cards;
 import io.github.teams4j.teams.profile.ValidationMode;
 
-/**
- * The Connector calls against a stub, through the real JDK transport, so paths, methods, query
- * strings and headers are what actually go out. Tokens come from a counter, not an endpoint.
- */
 class ConnectorClientTest {
 
     private static final String CONVERSATION = "19:abc@thread.tacv2;messageid=1693";
@@ -48,7 +44,6 @@ class ConnectorClientTest {
     private final List<Duration> delays = new ArrayList<>();
     private final AtomicInteger tokensIssued = new AtomicInteger();
 
-    /** Issues t1, t2, ... on demand; {@code invalidate} forces the next issue. */
     private final TokenProvider tokens = new TokenProvider() {
         private @Nullable String current;
 
@@ -198,7 +193,6 @@ class ConnectorClientTest {
         assertThat(tokensIssued).hasValue(2);
     }
 
-    /** The emulator's Connector wants no token; the real one answers 401, once, with a hint. */
     @Test
     void withoutATokenNoHeaderGoesOutAndA401IsNotRetried() {
         server.stubFor(post(urlEqualTo(ACTIVITIES))
@@ -394,7 +388,6 @@ class ConnectorClientTest {
                 .isNull();
     }
 
-    /** An Error in a continuation must fail the call, not leave it pending for ever. */
     @Test
     void anErrorDuringTheCallFailsIt() {
         ConnectorClient client = client().transport(request -> {
@@ -496,7 +489,6 @@ class ConnectorClientTest {
                 .withHeader("Authorization", equalTo("Bearer t1")));
     }
 
-    /** A Connector that never stops paging must not make getMembers loop and grow without end. */
     @Test
     void aRepeatedContinuationTokenStopsThePaging() {
         server.stubFor(get(urlEqualTo(CONVERSATION_PATH + "/pagedmembers"))
@@ -508,7 +500,6 @@ class ConnectorClientTest {
                 .hasMessageContaining("repeated a continuation token");
     }
 
-    /** Each page is bounded by the transport; what the pages add up to is bounded here. */
     @Test
     void pagesThatAddUpToTooMuchStopThePaging() {
         String name = "n".repeat(1000);
@@ -529,7 +520,6 @@ class ConnectorClientTest {
                 .hasMessageContaining("add up to too much");
     }
 
-    /** The response is the remote's text: an excerpt of it, quoted, and never the whole of it. */
     @Test
     void aMemberResponseWithNoMemberIsQuotedInPart() {
         server.stubFor(get(urlEqualTo(CONVERSATION_PATH + "/members/29%3A1"))
@@ -543,7 +533,6 @@ class ConnectorClientTest {
                 });
     }
 
-    /** The sender of an activity chooses its serviceUrl: a run of slashes cost a copy per slash. */
     @Test
     void aLongRunOfTrailingSlashesIsStrippedInOnePass() {
         String url = "https://smba.trafficmanager.net/emea" + "/".repeat(1_000_000);

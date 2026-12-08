@@ -15,10 +15,8 @@ import io.github.teams4j.cards.JsonCodec;
 import io.github.teams4j.http.HttpExchange;
 import io.github.teams4j.http.HttpTransport;
 
-/** {@link TokenProvider} over the {@code client_credentials} grant, cached until shortly before expiry. */
 final class ClientCredentialsTokenProvider implements TokenProvider {
 
-    /** Refreshed this long before the token expires, so a request in flight never carries a stale one. */
     static final Duration REFRESH_MARGIN = Duration.ofSeconds(60);
 
     private static final long MAX_LIFETIME_SECONDS = 86_400;
@@ -33,7 +31,6 @@ final class ClientCredentialsTokenProvider implements TokenProvider {
     private final Clock clock;
     private final Duration timeout;
     private final AtomicReference<@Nullable Cached> cached = new AtomicReference<>();
-    /** One fetch at a time; concurrent callers share it rather than each hitting the endpoint. */
     private final AtomicReference<@Nullable CompletableFuture<String>> inFlight = new AtomicReference<>();
 
     ClientCredentialsTokenProvider(
@@ -45,7 +42,6 @@ final class ClientCredentialsTokenProvider implements TokenProvider {
         this.timeout = timeout;
     }
 
-    // The derived future is dropped on purpose: `mine` carries the outcome.
     @SuppressWarnings("FutureReturnValueIgnored")
     @Override
     public CompletableFuture<String> accessToken() {
@@ -62,11 +58,11 @@ final class ClientCredentialsTokenProvider implements TokenProvider {
         try {
             started = fetch();
         } catch (RuntimeException | Error e) {
-            // Thrown rather than failed: still this fetch's failure, or `inFlight` is never cleared.
+            // Thrown rather than failed, or `inFlight` is never cleared.
             started = CompletableFuture.failedFuture(e);
         }
-        // A transport that ignores the request timeout must not hold `inFlight` forever either.
-        started.orTimeout(timeout.multipliedBy(2).toMillis(), TimeUnit.MILLISECONDS) // bounded by Durations.MAX
+        // A transport that ignores the request timeout must not hold `inFlight` forever.
+        started.orTimeout(timeout.multipliedBy(2).toMillis(), TimeUnit.MILLISECONDS)
                 .whenComplete((token, failure) -> {
                     inFlight.set(null);
                     if (failure != null) {
@@ -83,7 +79,7 @@ final class ClientCredentialsTokenProvider implements TokenProvider {
         cached.set(null);
     }
 
-    /** Drops the cache only if it still holds the refused token, so a fresh one fetched meanwhile survives. */
+    /** Drops the cache only if it still holds the refused token. */
     @Override
     public void invalidate(String rejected) {
         cached.updateAndGet(c -> c != null && c.token().equals(rejected) ? null : c);
@@ -119,7 +115,7 @@ final class ClientCredentialsTokenProvider implements TokenProvider {
             throw new TokenAcquisitionException(0, "the token endpoint returned no access_token");
         }
         Long expiresIn = Json.integer(body, "expires_in");
-        // Clamped: a hostile or broken endpoint must not make the token immortal or overflow the instant.
+        // Clamped: a hostile endpoint must not make the token immortal or overflow the instant.
         long lifetime = expiresIn == null ? 3600 : Math.max(0, Math.min(expiresIn, MAX_LIFETIME_SECONDS));
         Instant expiresAt = clock.instant().plusSeconds(lifetime);
         cached.set(new Cached(token, expiresAt));

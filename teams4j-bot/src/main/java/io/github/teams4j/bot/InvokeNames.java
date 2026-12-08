@@ -1,11 +1,6 @@
 package io.github.teams4j.bot;
 
-/**
- * The {@code name} values of the {@code invoke} activities Teams sends, for dispatching with
- * {@link Activity#isInvoke(String)}. Each has a request model that reads {@link Activity#value()} and
- * a response builder for what Teams expects back; an invoke a bot does not handle is answered with
- * {@link InvokeResponse#notImplemented()}.
- */
+/** The {@code name} values of the {@code invoke} activities Teams sends. */
 public final class InvokeNames {
 
     private InvokeNames() {}
@@ -55,10 +50,16 @@ public final class InvokeNames {
     /** An Adaptive Card tab's card was submitted; see {@link TabRequest}. */
     public static final String TAB_SUBMIT = "tab/submit";
 
+    /** A thumb on a message with custom feedback wants its dialog; see {@link FeedbackDialogRequest}. */
+    public static final String MESSAGE_FETCH_TASK = "message/fetchTask";
+
     /** A thumbs up or down on a bot message; see {@link FeedbackSubmission}. */
     public static final String MESSAGE_SUBMIT_ACTION = "message/submitAction";
 
-    /** A file consent card was accepted or declined; {@code value.action} is {@code accept} or {@code decline}. */
+    /** A {@link CardAction#submit} suggested action was pressed; {@code value} is its data. */
+    public static final String SUGGESTED_ACTION_SUBMIT = "suggestedActions/submit";
+
+    /** A file consent card was accepted or declined; see {@link FileConsentResponse}. */
     public static final String FILE_CONSENT = "fileConsent/invoke";
 
     /** Teams single sign-on: a token to exchange. Answer {@code 412} to fall back to a sign-in prompt. */

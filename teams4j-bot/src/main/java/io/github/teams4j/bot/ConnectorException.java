@@ -23,7 +23,6 @@ public class ConnectorException extends BotException {
             @Nullable Duration retryAfter,
             @Nullable String errorCode,
             String hint) {
-        // The body is remote text of up to 16 MiB: quoted and capped in the message, whole in body().
         super(operation + " returned " + statusCode + " after " + attempts + (attempts == 1 ? " attempt" : " attempts")
                 + (errorCode == null ? "" : " (" + BotTokenVerifier.quote(errorCode) + ")")
                 + (body.isBlank() ? "" : ": " + ConnectorClient.quoteBody(body)) + hint);
