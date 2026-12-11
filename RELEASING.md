@@ -74,8 +74,9 @@ slsa-verifier build teams4j-X.Y.Z.intoto.jsonl teams4j-webhook-X.Y.Z.jar \
   --require-signatures --level 3
 ```
 
-The provenance covers every jar, POM, module file and SBOM on Central, by SHA-256. Each module also
-publishes `<artifact>-X.Y.Z-cyclonedx.json`, a CycloneDX SBOM of its run-time classpath.
+The provenance covers every jar, POM, module file and SBOM, by SHA-256. Each module's CycloneDX SBOM
+of its run-time classpath, `<artifact>-X.Y.Z-cyclonedx.json`, is in `teams4j-X.Y.Z.zip` on the GitHub
+release; Central gets no SBOMs and no sha256/sha512 files, to stay under its file limits.
 
 [Reproducible Central](https://github.com/jvm-repo-rebuild/reproducible-central) picks up new
 versions on its own. If the JDK or the rebuild command changes, copy the previous buildspec to the

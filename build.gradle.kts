@@ -58,16 +58,16 @@ tasks.named("printVersion") {
     doLast { println(v) }
 }
 
-// Central counts checksums of .asc files against its file limits.
-val pruneSignatureChecksums = tasks.register<Delete>("pruneSignatureChecksums") {
+// Central counts every file against its limits: it needs md5/sha1 only, and the SBOMs ship in the GitHub release zip.
+val pruneStagingForCentral = tasks.register<Delete>("pruneStagingForCentral") {
     group = "publishing"
-    description = "Deletes the checksum files of .asc signatures from the staging directory."
+    description = "Deletes the files Central does not need from the staging directory."
     val staging = layout.buildDirectory.dir("staging-deploy")
-    delete(staging.map { it.asFileTree.matching { include("**/*.asc.md5", "**/*.asc.sha1", "**/*.asc.sha256", "**/*.asc.sha512") } })
+    delete(staging.map { it.asFileTree.matching { include("**/*.asc.md5", "**/*.asc.sha1", "**/*.sha256", "**/*.sha512", "**/*-cyclonedx.json*") } })
     mustRunAfter(subprojects.map { it.tasks.matching { t -> t.name == "publishAllPublicationsToStagingRepository" } })
 }
 
-tasks.named("jreleaserDeploy") { dependsOn(pruneSignatureChecksums) }
+tasks.named("jreleaserDeploy") { dependsOn(pruneStagingForCentral) }
 
 jreleaser {
     project {
@@ -110,6 +110,8 @@ jreleaser {
                     applyMavenCentralRules.set(true)
                     // applyMavenCentralRules also turns on the deployer's own signing; Gradle already signed.
                     sign.set(false)
+                    // On, it puts back every sha256/sha512 that the prune deletes; Gradle already wrote md5/sha1.
+                    checksums.set(false)
                     // UPLOAD leaves publishing a manual step in the Portal: it cannot be undone.
                     stage.set(
                         providers.gradleProperty("releaseStage").orElse("UPLOAD")
