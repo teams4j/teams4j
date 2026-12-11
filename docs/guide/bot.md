@@ -147,6 +147,11 @@ back as the user's next message; `CardAction.submit(title, data)` comes back as 
 `SUGGESTED_ACTION_SUBMIT` invoke with `data` as `activity.value()`. Teams shows the first three, and
 none on a message with attachments; in a personal chat only the last message's buttons stay.
 
+::: warning Teams on the web hides `CardAction.submit`
+As of December 2026, Teams on the web drops `CardAction.submit` buttons from suggested actions without
+an error: a message with only those shows no buttons. Use `imBack`, or an Adaptive Card, until it does.
+:::
+
 ```java
 connector.sendActivity(where, Activity.message("Ship it?").toBuilder()
         .suggestedActions(CardAction.imBack("Yes"), CardAction.imBack("Not yet"))

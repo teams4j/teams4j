@@ -42,7 +42,10 @@ public record CardAction(
         return new CardAction("imBack", Objects.requireNonNull(title, "title"), Objects.requireNonNull(text, "text"));
     }
 
-    /** A button that comes back as the {@link InvokeNames#SUGGESTED_ACTION_SUBMIT} invoke, {@code data} as its value. */
+    /**
+     * A button that comes back as the {@link InvokeNames#SUGGESTED_ACTION_SUBMIT} invoke, {@code data} as its value.
+     * Teams on the web did not show it as a suggested action as of December 2026.
+     */
     public static CardAction submit(String title, CardValue data) {
         return new CardAction(
                 "Action.Submit", Objects.requireNonNull(title, "title"), null, Objects.requireNonNull(data, "data"));
