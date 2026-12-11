@@ -39,7 +39,7 @@ nullaway = "0.14.4"
 ktlint = "1.8.0"
 palantirJavaFormat = "2.103.0"
 # 1.23.x cannot read a stdlib newer than 2.2.
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 dokka = "2.3.0"
 
 japicmp = "0.4.6"
