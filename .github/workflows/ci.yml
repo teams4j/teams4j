@@ -52,7 +52,7 @@ jobs:
 
       # Bump -PapiBaseline on each release.
       - name: Check binary compatibility with the last release
-        run: ./gradlew apiCompatibility -PapiBaseline=0.5.1 --stacktrace
+        run: ./gradlew apiCompatibility -PapiBaseline=0.6.0 --stacktrace
 
       - name: Generate the changelog
         run: ./gradlew jreleaserChangelog
