@@ -7,7 +7,7 @@ jackson = "2.18.12"
 jackson3 = "3.1.8"
 javapoet = "0.23.0"
 jspecify = "1.0.1"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Lowest supported Kotlin; the convention plugin repeats the literal.
 kotlinBaseline = "2.3.21"
 # Must stay within kotlinBaseline's stdlib.
