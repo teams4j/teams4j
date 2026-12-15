@@ -69,6 +69,8 @@ your bot's Connector token. Each issuer's keys are
 fetched from its OpenID metadata document and cached (12 hours); a token naming a key id the cache
 lacks refreshes that set, at most once an hour, which is how rotation is followed. `builder(credentials)` passes the
 tenant along; `builder(appId)` with no `tenantId` is right for a multi-tenant registration.
+[Inbound token verification](../reference/token-verification) lists every check with the attack it
+answers and the test behind it.
 
 Fail closed: the builder refuses a blank app id, and every failure is a `TokenVerificationException`
 whose message names the check. **Log the message, return a bare `401`.**
@@ -428,8 +430,24 @@ All unchecked, all extending `BotException`.
 
 `HttpTransport` (in `teams4j-http`) is one method: a request in, a future of a response out. The
 default wraps the JDK `HttpClient`; `Builder.httpClient(HttpClient)` supplies a configured one, and
-`Builder.transport(HttpTransport)` supplies anything else -- an application with a shared OkHttp pool
-implements the interface in a dozen lines and every teams4j client uses it.
+`Builder.transport(HttpTransport)` supplies anything else. For OkHttp and for the Ktor client there
+are modules:
+
+```kotlin
+implementation("io.github.teams4j:teams4j-http-okhttp")   // OkHttpTransport.of(okHttpClient)
+implementation("io.github.teams4j:teams4j-http-ktor")     // KtorTransport(httpClient)
+```
+
+```java
+HttpTransport transport = OkHttpTransport.of(okHttpClient);   // your client: its pool, proxy and interceptors
+
+ConnectorClient connector = ConnectorClient.builder(credentials).transport(transport).build();
+BotTokenVerifier verifier = BotTokenVerifier.builder(credentials).transport(transport).build();
+```
+
+Neither follows redirects, whatever the client's own setting, and the request timeout bounds the
+whole call. With Ktor, a `Logging` plugin at `HEADERS` or above on that client logs the token. For any
+other client, implement the interface.
 
 The default caps a response body at 16 MiB and the whole exchange at twice the request timeout; a
 custom transport must bound both itself, or a slow or hostile server can hold the caller and its

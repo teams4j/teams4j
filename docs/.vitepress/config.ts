@@ -41,6 +41,7 @@ export default defineConfig({
           { text: 'Deploy notification in five minutes', link: '/cookbook/deploy-notification' },
           { text: 'Developing against a local stub', link: '/cookbook/local-stub' },
           { text: 'Cards authored in the Designer', link: '/cookbook/designer-cards' },
+          { text: 'Check the card JSON you already send', link: '/cookbook/existing-card-json' },
         ],
       },
       {
@@ -48,6 +49,7 @@ export default defineConfig({
         items: [
           { text: 'From Office 365 connectors', link: '/migrate/office-365-connectors' },
           { text: 'From the Bot Framework Java SDK', link: '/migrate/botbuilder-java' },
+          { text: 'From a hand-written Bot Connector client', link: '/migrate/hand-written-bot' },
         ],
       },
       {
@@ -55,6 +57,7 @@ export default defineConfig({
         items: [
           { text: 'Teams limits', link: '/reference/limits' },
           { text: 'Validation rules', link: '/reference/validation-rules' },
+          { text: 'Inbound token verification', link: '/reference/token-verification' },
           { text: 'API documentation', link: '/reference/javadoc' },
         ],
       },

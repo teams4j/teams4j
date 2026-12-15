@@ -6,13 +6,14 @@ claimed.
 | | Supported | Notes |
 |---|---|---|
 | Java | **17+** | The card model uses sealed interfaces and records. Java 8 and 11 are not supported |
-| Kotlin (DSL modules) | **2.3+ on JVM 17+** | Only for the Kotlin modules: `teams4j-cards-kotlin`, `teams4j-cards-kotlinx`, `teams4j-webhook-kotlin`, `teams4j-bot-kotlin` and `teams4j-bot-ktor`. Compiled at language and API version 2.3 against the 2.3 stdlib, so your Kotlin version is never raised by ours. The core is plain Java and works without Kotlin |
+| Kotlin (DSL modules) | **2.3+ on JVM 17+** | Only for the Kotlin modules: `teams4j-cards-kotlin`, `teams4j-cards-kotlinx`, `teams4j-webhook-kotlin`, `teams4j-bot-kotlin`, `teams4j-bot-ktor` and `teams4j-http-ktor`. Compiled at language and API version 2.3 against the 2.3 stdlib, so your Kotlin version is never raised by ours. The core is plain Java and works without Kotlin |
 | Java 21+ | bonus | Exhaustive `switch` and record patterns over the sealed model. The jar targets 17, but sealed information lives in the class file, so it works at *your* compile time: drop a case and you get a compile error. Java 17 consumers get the closed hierarchy and `instanceof` patterns |
 | Spring Boot (starters) | **3.5.x, 4.1.x** | One starter per line: `-spring-boot3-starter` brings Jackson 2, `-spring-boot4-starter` Jackson 3 |
 | Adaptive Cards | **1.5** | The model covers the full 1.6 schema, but **1.5 is the ceiling Teams renders**: on a real tenant a 1.6 card falls back to `fallbackText`. The DSL defaults to 1.5 |
 | JSON binding | **Jackson 2.18+**, **Jackson 3.1+** or **kotlinx.serialization 1.13+** | The model requires none; see [JSON binding](./json-binding). These are lower bounds: your own version wins |
 | Coroutines | **kotlinx-coroutines 1.11+** | Only for `teams4j-webhook-kotlin`, `teams4j-bot-kotlin` and `teams4j-bot-ktor` |
-| Ktor | **3.0+** | Only for `teams4j-bot-ktor`, which depends on `ktor-server-core` alone. 3.0 is a lower bound |
+| Ktor | **3.0+** | Only for `teams4j-bot-ktor`, which depends on `ktor-server-core` alone, and `teams4j-http-ktor`, on `ktor-client-core` alone. 3.0 is a lower bound |
+| OkHttp | **4.12+, 5.x** | Only for `teams4j-http-okhttp`. 4.12 is a lower bound: your own version wins |
 | Logback | **1.5.x** | Only for `teams4j-logback`, which uses your Logback and names none |
 | Log4j 2 | **2.17+** | Only for `teams4j-log4j2`, which uses your Log4j and names none |
 | Nullness | **JSpecify `@NullMarked`** | Every module, without adding a runtime dependency. Below |
@@ -30,6 +31,8 @@ The library targets Java 17 bytecode. CI runs the tests on JDK 21 and 25, and th
 | `teams4j-cards-kotlinx` | kotlinx.serialization binding |
 | `teams4j-teams-profile` | Teams profile: platform limits + `TeamsProfileValidator` |
 | `teams4j-http` | What the clients share: the `HttpTransport` seam and the retry policy. **Zero runtime dependencies** |
+| `teams4j-http-okhttp` | `HttpTransport` over your `OkHttpClient` |
+| `teams4j-http-ktor` | `HttpTransport` over your Ktor `HttpClient` |
 | `teams4j-webhook` | Sends cards to a channel through a Workflows webhook. **Zero runtime dependencies** |
 | `teams4j-webhook-kotlin` | Coroutine `sendAwait` |
 | `teams4j-webhook-spring-boot3-starter`, `-boot4-starter` | Spring Boot 3 / 4 auto-configuration |

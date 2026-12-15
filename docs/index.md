@@ -30,7 +30,8 @@ features:
 ::: tip Coming from somewhere else?
 Office 365 connectors were retired in May 2026, and the Bot Framework Java SDK in 2023.
 [From Office 365 connectors](/migrate/office-365-connectors) ·
-[From the Bot Framework Java SDK](/migrate/botbuilder-java)
+[From the Bot Framework Java SDK](/migrate/botbuilder-java) ·
+[From a hand-written Bot Connector client](/migrate/hand-written-bot)
 :::
 
 ## Thirty seconds

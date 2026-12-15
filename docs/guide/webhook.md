@@ -130,7 +130,7 @@ default.
 
 | Option | Default | Notes |
 |---|---|---|
-| `transport(HttpTransport)` | The JDK `HttpClient`, with the connect timeout below | One method to implement over OkHttp, Ktor or any other client; see [the bot guide](./bot#bring-your-own-http-client) |
+| `transport(HttpTransport)` | The JDK `HttpClient`, with the connect timeout below | `OkHttpTransport.of(client)` from `teams4j-http-okhttp`, `KtorTransport(client)` from `teams4j-http-ktor`, or one method to implement over any other client; see [the bot guide](./bot#bring-your-own-http-client) |
 | `httpClient(HttpClient)` | — | A configured JDK client, wrapped as the transport above. Over the JDK client a response body is read up to 64 KiB; a transport of your own sets its own limit |
 | `cardWriter(CardWriter)` | Discovered via `ServiceLoader` | Names the JSON binding explicitly; see [JSON binding](./json-binding) |
 | `validation(ValidationMode)` | `ENFORCE` | |

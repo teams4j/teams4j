@@ -9,6 +9,11 @@ Do not use the public issue tracker for security issues.
 
 Please allow up to 90 days to remediate a vulnerability before public disclosure.
 
+## How inbound requests are verified
+
+[Inbound token verification](https://teams4j.github.io/teams4j/reference/token-verification) lists
+every check on a bot's endpoint, the attack it answers, the test behind it and the fuzz targets.
+
 ## Supported versions
 
 Only the latest release receives security fixes.

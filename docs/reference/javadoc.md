@@ -13,6 +13,8 @@ release's javadoc jar is also on Maven Central, next to the sources jar.
 | [`teams4j-cards-kotlinx`](/api/teams4j-cards-kotlinx/) | kotlinx.serialization binding |
 | [`teams4j-teams-profile`](/api/teams4j-teams-profile/) | what Teams renders, as a validator |
 | [`teams4j-http`](/api/teams4j-http/) | the HTTP transport SPI |
+| [`teams4j-http-okhttp`](/api/teams4j-http-okhttp/) | the transport over OkHttp |
+| [`teams4j-http-ktor`](/api/teams4j-http-ktor/) | the transport over the Ktor client |
 | [`teams4j-webhook`](/api/teams4j-webhook/) | the Workflows webhook client |
 | [`teams4j-webhook-kotlin`](/api/teams4j-webhook-kotlin/) | coroutine forms of the webhook client |
 | [`teams4j-webhook-spring-boot4-starter`](/api/teams4j-webhook-spring-boot4-starter/) | Spring Boot auto-configuration for the webhook (the `-boot3-` starter has the same API) |

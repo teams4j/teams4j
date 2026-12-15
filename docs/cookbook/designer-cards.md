@@ -50,6 +50,9 @@ want to hear about at the point you can fix it, not a silent omission in the cha
 
 ## 3. Check it at build time
 
+Cards you post with your own code can have the same test with no production dependency: see
+[Check the card JSON you already send](./existing-card-json).
+
 A card that lives in a resource is not compiled, so give it a test. The strict read catches unknown
 properties, the validator catches what Teams will not render, and neither needs a network.
 

@@ -74,7 +74,7 @@ the starters create sends through it.
 ```java
 @Bean
 HttpTransport httpTransport(HttpClient shared) {
-    return HttpTransport.jdk(shared);   // or your own implementation over OkHttp
+    return HttpTransport.jdk(shared);   // or OkHttpTransport.of(okHttpClient), from teams4j-http-okhttp
 }
 ```
 

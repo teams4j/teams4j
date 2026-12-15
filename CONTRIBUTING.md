@@ -29,11 +29,17 @@ Each starter has a `-boot3` and a `-boot4` module. The sources live in the `-boo
 
 ### Ktor, against the newest 3.x
 
-`teams4j-bot-ktor` compiles and tests against the Ktor baseline in the catalog; CI also runs its
+`teams4j-bot-ktor` and `teams4j-http-ktor` compile and test against the Ktor baseline in the catalog; CI also runs their
 tests with the newest 3.x on the classpath, the way `-PjacksonLine=latest` probes Jackson:
 
 ```bash
-./gradlew :teams4j-bot-ktor:test -PktorLine=latest
+./gradlew :teams4j-bot-ktor:test :teams4j-http-ktor:test -PktorLine=latest
+```
+
+`teams4j-http-okhttp` does the same against OkHttp, whose baseline is 4.12:
+
+```bash
+./gradlew :teams4j-http-okhttp:test -PokhttpLine=latest
 ```
 
 ### The examples
