@@ -1,0 +1,7 @@
+public final class io/github/teams4j/http/ktor/KtorTransport : io/github/teams4j/http/HttpTransport {
+	public fun <init> (Lio/ktor/client/HttpClient;)V
+	public fun <init> (Lio/ktor/client/HttpClient;J)V
+	public synthetic fun <init> (Lio/ktor/client/HttpClient;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun send (Lio/github/teams4j/http/HttpExchange$Request;)Ljava/util/concurrent/CompletableFuture;
+}
+
