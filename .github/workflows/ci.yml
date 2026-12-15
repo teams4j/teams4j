@@ -184,6 +184,30 @@ jobs:
       - name: Test against the newest Ktor 3.x
         run: ./gradlew :teams4j-bot-ktor:test -PktorLine=latest
 
+  okhttp-latest:
+    name: http-okhttp on the newest OkHttp
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Test against the newest OkHttp
+        run: ./gradlew :teams4j-http-okhttp:test -PokhttpLine=latest
+
   examples:
     name: examples
     runs-on: ubuntu-latest

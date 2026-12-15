@@ -14,6 +14,7 @@ dependencies {
         api(project(":teams4j-cards-kotlinx"))
         api(project(":teams4j-teams-profile"))
         api(project(":teams4j-http"))
+        api(project(":teams4j-http-okhttp"))
         api(project(":teams4j-webhook"))
         api(project(":teams4j-webhook-kotlin"))
         api(project(":teams4j-webhook-spring-boot3-starter"))

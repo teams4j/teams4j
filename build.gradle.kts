@@ -12,7 +12,7 @@ plugins {
 // The Boot 4 starters compile the Boot 3 starters' sources, so they are left out.
 dependencies {
     listOf(
-        "cards", "cards-kotlin", "cards-jackson2", "cards-jackson3", "cards-kotlinx", "teams-profile", "http",
+        "cards", "cards-kotlin", "cards-jackson2", "cards-jackson3", "cards-kotlinx", "teams-profile", "http", "http-okhttp",
         "webhook", "webhook-kotlin", "webhook-spring-boot3-starter", "logging-core", "logback", "log4j2",
         "bot", "bot-kotlin", "bot-spring-boot3-starter", "bot-ktor",
     ).forEach { jacocoAggregation(project(":teams4j-$it")) }

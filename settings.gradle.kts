@@ -17,6 +17,7 @@ include(":teams4j-cards-kotlinx")
 include(":teams4j-teams-profile")
 
 include(":teams4j-http")
+include(":teams4j-http-okhttp")
 
 include(":teams4j-webhook")
 include(":teams4j-webhook-kotlin")

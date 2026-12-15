@@ -18,6 +18,7 @@ updates:
       - dependency-name: "com.fasterxml.jackson*"
       - dependency-name: "tools.jackson*"
       - dependency-name: "io.ktor:*"
+      - dependency-name: "com.squareup.okhttp3:*"
 
   - package-ecosystem: github-actions
     directory: /
