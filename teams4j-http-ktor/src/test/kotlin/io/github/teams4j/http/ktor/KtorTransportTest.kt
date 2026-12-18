@@ -38,7 +38,7 @@ class KtorTransportTest {
     private fun request(
         method: String = "POST",
         uri: String = "https://smba.example/v3/conversations",
-        headers: Map<String, String> = mapOf(),
+        headers: Map<String, String> = emptyMap(),
         body: String? = "{}",
         timeout: Duration = Duration.ofSeconds(5),
     ) = HttpExchange.Request(method, URI.create(uri), headers, body, timeout)
@@ -52,7 +52,7 @@ class KtorTransportTest {
                 .send(
                     request(
                         headers = mapOf("Content-Type" to "application/json", "Authorization" to "Bearer t"),
-                        body = "{\"text\":\"héllo\"}",
+                        body = """{"text":"héllo"}""",
                     ),
                 ).get(10, TimeUnit.SECONDS)
 
@@ -65,7 +65,7 @@ class KtorTransportTest {
         assertThat(sent.headers["Authorization"]).isEqualTo("Bearer t")
         val body = sent.body as ByteArrayContent
         assertThat(body.contentType.toString()).isEqualTo("application/json")
-        assertThat(body.bytes().toString(Charsets.UTF_8)).isEqualTo("{\"text\":\"héllo\"}")
+        assertThat(body.bytes().toString(Charsets.UTF_8)).isEqualTo("""{"text":"héllo"}""")
     }
 
     @Test
