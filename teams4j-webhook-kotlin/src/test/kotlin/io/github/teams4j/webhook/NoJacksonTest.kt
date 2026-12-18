@@ -82,8 +82,8 @@ class NoJacksonTest {
     fun `serialise goes through the kotlinx binding`() {
         val json = webhook().serialise(WebhookMessage.of(Cards.webhookCard().text("hi").build()))
 
-        assertThat(json).startsWith("{\"type\":\"message\",\"attachments\":[{")
-        assertThat(json).contains("\"contentUrl\":null")
-        assertThat(json).contains("\"text\":\"hi\"")
+        assertThat(json).startsWith("""{"type":"message","attachments":[{""")
+        assertThat(json).contains(""""contentUrl":null""")
+        assertThat(json).contains(""""text":"hi"""")
     }
 }
